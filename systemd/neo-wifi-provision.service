@@ -1,0 +1,17 @@
+[Unit]
+Description=Prayer Times Ireland — join the Wi-Fi named in /boot/firmware/neo-wifi.txt
+Documentation=file:/usr/local/lib/prayer-times-neo/README.md
+After=NetworkManager.service network.target
+Wants=NetworkManager.service
+# Runs once per boot, but the script itself does nothing once the file is .done.
+ConditionPathExists=/boot/firmware/neo-wifi.txt
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/neo-wifi-provision
+TimeoutStartSec=120
+# A failed join must never keep the screen off the wall.
+SuccessExitStatus=0 1 2 3 4 5 6 7 8 9
+
+[Install]
+WantedBy=multi-user.target

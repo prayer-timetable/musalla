@@ -99,22 +99,40 @@ echo "== 5. systemd =="
     install -m 644 "$SRC/systemd/wifi-unblock.service" "$SYSTEMD/wifi-unblock.service"
     systemctl enable wifi-unblock.service 2>/dev/null && echo "  wifi-unblock enabled"
   fi
+  if [ -f "$SRC/systemd/neo-wifi-provision.service" ]; then
+    install -m 644 "$SRC/systemd/neo-wifi-provision.service" "$SYSTEMD/neo-wifi-provision.service"
+    install -m 755 "$SRC/tools/neo-wifi-provision.sh" "$BIN/neo-wifi-provision"
+    systemctl enable neo-wifi-provision.service 2>/dev/null \
+        && echo "  wifi provisioning enabled (optional)"
+  fi
   systemctl daemon-reload
   systemctl enable neo-display.service
 
+  # Offline (an image being built) there is no PID 1 to talk to: enable only.
+  if [ -d /run/systemd/system ]; then RUNNING=1; else RUNNING=0; fi
+
   echo "== 6. free the framebuffer =="
   for unit in lightdm.service display-manager.service getty@tty1.service; do
-    systemctl disable --now "$unit" 2>/dev/null && echo "  disabled $unit" || true
+    if [ "$RUNNING" = 1 ]; then
+      systemctl disable --now "$unit" 2>/dev/null && echo "  disabled $unit" || true
+    else
+      systemctl disable "$unit" 2>/dev/null && echo "  disabled $unit" || true
+    fi
   done
   systemctl set-default multi-user.target 2>/dev/null || true
 
-  echo "== 7. start =="
-  systemctl restart neo-display.service
-  sleep 3
-  echo "  service: $(systemctl is-active neo-display.service)"
-  echo "  frame  : $(test -c /dev/fb0 && echo '/dev/fb0 present' || echo 'NO FRAMEBUFFER')"
-  IP=$(hostname -I 2>/dev/null | awk '{print $1}')
-  [ -n "${IP:-}" ] && echo "  admin  : http://$IP:8080/"
+  if [ "$RUNNING" = 1 ]; then
+    echo "== 7. start =="
+    systemctl restart neo-display.service
+    sleep 3
+    echo "  service: $(systemctl is-active neo-display.service)"
+    echo "  frame  : $(test -c /dev/fb0 && echo '/dev/fb0 present' || echo 'NO FRAMEBUFFER')"
+    IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+    [ -n "${IP:-}" ] && echo "  admin  : http://$IP:8080/"
+  else
+    echo "== 7. start =="
+    echo "  not the running system: units installed and enabled, not started"
+  fi
 fi
 
 cat <<EOF

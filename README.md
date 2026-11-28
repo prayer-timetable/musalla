@@ -67,6 +67,56 @@ sudo neo-fb-capture                 # stride- and rotation-aware -> /tmp/true_sc
 scp pi@<host>:/tmp/true_screen.png .
 ```
 
+## Build a ready-to-burn SD card
+
+`tools/build_image.sh` takes the official Raspberry Pi OS Lite (arm64) image and
+returns one with neo installed, enabled and configured for a wall, so a fresh
+card needs no SSH session and no `install.sh`:
+
+```bash
+sudo ./tools/build_image.sh                 # latest Raspberry Pi OS Lite arm64
+sudo ./tools/build_image.sh --base 2026-10-06-raspios-trixie-arm64-lite.img.xz
+sudo ./tools/build_image.sh --password 'something else' --country IE
+```
+
+It needs root (it mounts a disk image) and, on an x86_64 host, `qemu-user-static`
+with binfmt registered. On arm64 — or inside an arm64 VM — the chroot is native
+and much faster. `--shrink` trims the root filesystem; without it you get the
+same size as the official image (~4.5 GB, room for a card of 8 GB or more).
+
+What it changes on top of `install.sh`:
+
+| | |
+|---|---|
+| display | `neo-display.service` enabled, getty/display-manager disabled, `multi-user.target` |
+| user | `pi` with the password you pass (default `prayer`) — **change it** |
+| SSH | enabled, with your `~/.ssh/id_ed25519.pub` in `authorized_keys` |
+| hostname | `prayer` (override with `--hostname`) |
+| Wi-Fi | regulatory domain set, power saving off, `wifi-powersave = 2` |
+| console | `consoleblank=0`, `disable_splash=1`, `boot_delay=0` |
+| first boot | fresh `machine-id` and SSH host keys |
+
+The result is a `.zip` for **Raspberry Pi Imager → Use custom** (or
+`xz -dc neo-pi.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync`)
+plus a `.sha256`.
+
+### Wi-Fi before the first boot (no keyboard needed)
+
+The panel can join a network with a keyboard (Space → Tab ×4), but a masjid
+install may be a screen and a card only. Copy `neo-wifi.txt.example` to
+`neo-wifi.txt` on the boot partition and fill it in — the first boot joins it:
+
+```
+ssid=MasjidGuest
+password=secret
+```
+
+`neo-wifi-provision.service` reads it, joins, and renames the file to
+`neo-wifi.txt.done`; if the join fails the display still comes up offline (the
+timetable is bundled) and you can fix it from the panel or `neo-admin` later.
+The same file works on a box installed with `install.sh` — it is not an
+image-only mechanism.
+
 ## Layouts
 
 Both are selectable in the admin (`orientation`), and both use the 13 themes.
