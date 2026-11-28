@@ -1,0 +1,125 @@
+#!/bin/bash
+# Install the neo framebuffer display on a Raspberry Pi. Idempotent.
+#
+#   sudo ./install.sh
+#
+# After this the box boots straight into the prayer timetable: no desktop, no
+# browser, no X. Configure over SSH with `neo-admin` or on the LAN with
+# http://<pi-ip>:8080/ .
+#
+# The paths can be overridden to rehearse the install into a sandbox:
+#   PREFIX=/tmp/x/lib BIN=/tmp/x/bin STATE=/tmp/x/state \
+#   CONFIG=/tmp/x/config.json SYSTEMD=/tmp/x/systemd NO_SYSTEMD=1 ./install.sh
+set -eu
+
+SRC=$(cd "$(dirname "$0")" && pwd)
+PREFIX=${PREFIX:-/usr/local/lib/prayer-times-neo}
+BIN=${BIN:-/usr/local/bin}
+STATE=${STATE:-/var/lib/prayer-times-neo}
+CONFIG=${CONFIG:-/etc/prayer-times-neo/config.json}
+SYSTEMD=${SYSTEMD:-/etc/systemd/system}
+NO_SYSTEMD=${NO_SYSTEMD:-0}
+
+if [ "$(id -u)" -ne 0 ] && [ "$NO_SYSTEMD" != "1" ]; then
+  echo "run as root: sudo $0"
+  exit 1
+fi
+
+echo "== 1. runtime =="
+command -v python3 >/dev/null || { echo "  ERROR: python3 missing"; exit 1; }
+if ! python3 -c 'import PIL' 2>/dev/null; then
+  echo "  installing python3-pil, fonts-dejavu-core, tzdata"
+  apt-get update -qq
+  apt-get install -y python3-pil fonts-dejavu-core ca-certificates tzdata
+fi
+python3 - <<'PY' || exit 1
+import sys
+try:
+    from PIL import Image  # noqa: F401
+    from PIL import features
+except ImportError:
+    sys.exit("  ERROR: Pillow missing (apt install python3-pil)")
+print("  Pillow %s, raqm (Arabic shaping): %s"
+      % (__import__("PIL").__version__, features.check("raqm")))
+PY
+
+echo "== 2. directories =="
+install -d -m 755 "$PREFIX" "$PREFIX/app" "$PREFIX/app/fonts" "$PREFIX/data" \
+    "$PREFIX/assets" "$STATE" "$(dirname "$CONFIG")" "$BIN" "$(dirname "$SYSTEMD")"
+
+echo "== 3. application =="
+install -m 644 "$SRC"/app/*.py "$PREFIX/app/"
+install -m 644 "$SRC"/app/fonts/*.ttf "$PREFIX/app/fonts/"
+install -m 644 "$SRC"/data/*.json "$PREFIX/data/"
+[ -f "$SRC/app/fonts/OFL.txt" ] && install -m 644 "$SRC/app/fonts/OFL.txt" "$PREFIX/app/fonts/"
+[ -f "$SRC/assets/logo.png" ] && install -m 644 "$SRC/assets/logo.png" "$PREFIX/assets/"
+
+for entry in "neo-ctl:ctl.py" "neo-admin:tui_admin.py"; do
+  name=${entry%%:*}
+  script=${entry##*:}
+  cat > "$BIN/$name" <<EOF
+#!/bin/sh
+exec /usr/bin/python3 "$PREFIX/app/$script" "\$@"
+EOF
+  chmod 755 "$BIN/$name"
+done
+install -m 755 "$SRC/tools/fb_true.py" "$BIN/neo-fb-capture"
+
+echo "== 4. config =="
+if [ ! -f "$CONFIG" ]; then
+  PYTHONPATH="$PREFIX/app" python3 - <<PY
+import json
+from config import DEFAULT_PREFS, DEFAULT_SETTINGS
+json.dump({"prefs": DEFAULT_PREFS, "settings": DEFAULT_SETTINGS},
+          open("$CONFIG", "w"), indent=2)
+print("  wrote $CONFIG")
+PY
+else
+  echo "  keeping existing $CONFIG"
+fi
+
+if [ "$NO_SYSTEMD" = "1" ]; then
+  echo "== 5. systemd skipped (NO_SYSTEMD=1) =="
+else
+  echo "== 5. systemd =="
+  install -m 644 "$SRC/systemd/neo-display.service" "$SYSTEMD/neo-display.service"
+  sed -i "s#/usr/local/lib/prayer-times-neo/neo_display.py#$PREFIX/app/neo_display.py#" \
+      "$SYSTEMD/neo-display.service"
+  if [ -f "$SRC/systemd/wifi-unblock.service" ]; then
+    install -m 644 "$SRC/systemd/wifi-unblock.service" "$SYSTEMD/wifi-unblock.service"
+    systemctl enable wifi-unblock.service 2>/dev/null && echo "  wifi-unblock enabled"
+  fi
+  systemctl daemon-reload
+  systemctl enable neo-display.service
+
+  echo "== 6. free the framebuffer =="
+  for unit in lightdm.service display-manager.service getty@tty1.service; do
+    systemctl disable --now "$unit" 2>/dev/null && echo "  disabled $unit" || true
+  done
+  systemctl set-default multi-user.target 2>/dev/null || true
+
+  echo "== 7. start =="
+  systemctl restart neo-display.service
+  sleep 3
+  echo "  service: $(systemctl is-active neo-display.service)"
+  echo "  frame  : $(test -c /dev/fb0 && echo '/dev/fb0 present' || echo 'NO FRAMEBUFFER')"
+  IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+  [ -n "${IP:-}" ] && echo "  admin  : http://$IP:8080/"
+fi
+
+cat <<EOF
+
+Done.  installed into $PREFIX
+
+Verify from the glass, not from the service:
+    sudo neo-fb-capture            # writes /tmp/true_screen.png
+    # scp it off and look at it
+
+Configure:
+    sudo neo-admin                 # SSH TUI
+    neo-ctl status                 # quick check
+    neo-ctl set orientation landscape
+    http://<pi-ip>:8080/           # LAN web admin
+
+Logs: journalctl -u neo-display -f
+EOF

@@ -1,0 +1,174 @@
+"""Landscape layout (1920 x 1080) — split screen, timetable on the right half.
+
+Left  : organisation, dates, live clock, next prayer, countdown.
+Right : the timetable, full height, next row highlighted.
+"""
+from datetime import timedelta
+
+from hijri import format_date, from_gregorian
+from render_common import blend, digital, fit, font, font_for, measure, new_canvas, rule, text
+from strings import STRINGS
+
+W, H = 1920, 1080
+MARGIN = 80
+LEFT_RIGHT = 940          # left panel right edge
+PANEL_X = 1000            # right panel content start
+PANEL_R = W - MARGIN
+BAND_Y, BAND_H = 700, 96
+
+
+def _title(value, locale):
+    """The app shows names in sentence case; Arabic has no case."""
+    return value if locale == "arabic" else value[:1].upper() + value[1:]
+
+
+def _palette(theme):
+    c = theme.colors
+    background = c.surface
+    return {
+        "bg": background,
+        "fg": c.on_surface,
+        "muted": blend(c.on_surface, background, 0.45),
+        "accent": c.secondary,
+        "highlight_bg": blend(c.secondary_container, background, 0.25),
+        "rule": blend(c.on_surface, background, 0.82),
+        "panel": blend(background, c.primary_container, 0.34),
+    }
+
+
+def _hijri_date(schedule):
+    shifted = schedule.now + timedelta(days=int(schedule.settings.get("hijriOffset", 0)))
+    return from_gregorian(shifted.year, shifted.month, shifted.day)
+
+
+def _left(draw, schedule, palette, settings):
+    org = (settings.get("orgName") or "").strip()
+    text(draw, (MARGIN, 56), org.upper() if org else "PRAYER TIMES",
+         font("Lato-Bold", 26), palette["muted"])
+    text(draw, (MARGIN, 90), "Prayer Times", font("Lato-Black", 44), palette["fg"])
+
+    locale = schedule.locale
+    month_short, _ = STRINGS.gregorian(locale, schedule.now.month)
+    weekday = schedule.now.strftime("%A")
+    date_line = ("%s, %d %s %d" % (weekday, schedule.now.day, month_short, schedule.now.year)
+                 if locale != "arabic" else
+                 "%d %s %d" % (schedule.now.day, month_short, schedule.now.year))
+    text(draw, (MARGIN, 158), date_line, font(font_for(locale), 32), palette["fg"])
+    text(draw, (MARGIN, 202), format_date(_hijri_date(schedule), "d MMMM yyyy", locale),
+         font("NotoNaskhArabic" if locale == "arabic" else "Lato-Regular", 26),
+         palette["muted"], direction="rtl" if locale == "arabic" else None)
+    rule(draw, MARGIN, 250, LEFT_RIGHT, palette["accent"], 5)
+
+    # live clock
+    text(draw, (MARGIN, 282), schedule.now.strftime("%H:%M:%S"),
+         font("Lato-Black", 132), palette["fg"])
+
+    prayer = schedule.next_prayer
+    if prayer is None:
+        text(draw, (MARGIN, 640), "No timetable data",
+             font("Lato-Black", 56), palette["fg"])
+        return
+
+    tomorrow = prayer.prayer_time.date() != schedule.now.date()
+    text(draw, (MARGIN, 476), "NEXT · TOMORROW" if tomorrow else "NEXT",
+         font("Lato-Bold", 24), palette["accent"])
+
+    hero = _title(prayer.name, schedule.locale)
+    name_font = fit(draw, hero, font_for(schedule.locale, "black"), 76, 36, LEFT_RIGHT - MARGIN)
+    text(draw, (MARGIN, 506), hero, name_font, palette["fg"])
+
+    target = prayer.jamaah_time if (prayer.is_jamaah_on and
+                                    schedule.next_is_jamaah_pending()) else prayer.prayer_time
+    text(draw, (MARGIN, 586), target.strftime("%H:%M"),
+         font("Lato-Black", 96), palette["fg"])
+
+    terms = STRINGS.terms(locale)
+    detail = "%s %s" % (_title(prayer.name, schedule.locale),
+                        terms["iqamah"] if prayer.is_jamaah_on else terms["adhan"])
+    text(draw, (MARGIN, 830), detail, font(font_for(schedule.locale), 24), palette["muted"])
+
+    today = terms["today"].capitalize() if not schedule.is_tomorrow else terms["tomorrow"].capitalize()
+    text(draw, (MARGIN, 1010), "%s @ %s" % (today, schedule.city_name.capitalize()),
+         font(font_for(schedule.locale), 26), palette["muted"])
+
+
+def band_image(schedule, palette):
+    image, draw = new_canvas((LEFT_RIGHT - MARGIN, BAND_H), palette["bg"])
+    label = digital(schedule.count_down())
+    text(draw, (0, 6), label, font("Lato-Bold", 52), palette["accent"])
+
+    bar_y = BAND_H - 12
+    width = LEFT_RIGHT - MARGIN
+    draw.rectangle([0, bar_y, width, bar_y + 8], fill=palette["rule"])
+    draw.rectangle([0, bar_y, int(width * schedule.percentage() / 100.0), bar_y + 8],
+                   fill=palette["accent"])
+    return image
+
+
+def _right(draw, schedule, palette):
+    """Timetable panel: the whole right half."""
+    rows = schedule.prayers
+    if not rows:
+        return
+    jamaah_on = any(row.is_jamaah_on for row in rows)
+
+    # panel background and divider
+    draw.rectangle([LEFT_RIGHT + 20, 0, W, H], fill=palette["panel"])
+    draw.rectangle([LEFT_RIGHT + 20, 0, LEFT_RIGHT + 24, H], fill=palette["accent"])
+
+    col_adhan = 1560 if jamaah_on else PANEL_R
+    col_iqamah = PANEL_R
+
+    top = 84
+    for label, x, anchor in (("PRAYER", PANEL_X, "la"),
+                             ("ADHAN", col_adhan, "ra"),
+                             ("IQAMAH", col_iqamah, "ra")):
+        if label == "IQAMAH" and not jamaah_on:
+            continue
+        text(draw, (x, top), label, font("Lato-Bold", 24), palette["muted"], anchor=anchor)
+    rule(draw, PANEL_X, top + 40, PANEL_R, palette["rule"], 2)
+
+    first = top + 70
+    bottom = H - 70
+    row_h = int((bottom - first) / max(1, len(rows)))
+
+    for index, prayer in enumerate(rows):
+        row_top = first + index * row_h
+        row_bottom = row_top + row_h - 8
+        centre = (row_top + row_bottom) / 2.0
+        is_next = index == schedule.next_index and not schedule.is_tomorrow
+        colour = palette["accent"] if is_next else palette["fg"]
+        if is_next:
+            draw.rounded_rectangle([PANEL_X - 18, row_top + 2, PANEL_R + 18, row_bottom - 2],
+                                   radius=24, fill=palette["highlight_bg"])
+            draw.rectangle([PANEL_X - 18, row_top + 2, PANEL_X - 6, row_bottom - 2],
+                           fill=palette["accent"])
+
+        row_name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
+        text(draw, (PANEL_X, centre), row_name,
+             font(font_for(schedule.locale), 46), colour, anchor="lm")
+
+        text(draw, (col_adhan, centre), prayer.prayer_time.strftime("%H:%M"),
+             font("Lato-Bold", 46), colour, anchor="rm")
+
+        if jamaah_on:
+            value = prayer.jamaah_time.strftime("%H:%M") if prayer.is_jamaah_on else "--"
+            text(draw, (col_iqamah, centre), value, font("Lato-Regular", 46),
+                 colour if prayer.is_jamaah_on else palette["muted"], anchor="rm")
+
+        if index < len(rows) - 1:
+            rule(draw, PANEL_X, row_bottom + 2, PANEL_R, palette["rule"], 2)
+
+
+def render(schedule, theme, settings):
+    palette = _palette(theme)
+    image, draw = new_canvas((W, H), palette["bg"])
+    _left(draw, schedule, palette, settings)
+    image.paste(band_image(schedule, palette), (MARGIN, BAND_Y))
+    _right(draw, schedule, palette)
+    return image
+
+
+def render_band(schedule, theme):
+    palette = _palette(theme)
+    return band_image(schedule, palette), (MARGIN, BAND_Y)

@@ -1,0 +1,8 @@
+name: neo_parity
+description: Cross-check neo's Python engine against prayer_timetable.
+publish_to: none
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+dependencies:
+  prayer_timetable: ^2.3.3
+  timezone: ^0.11.0

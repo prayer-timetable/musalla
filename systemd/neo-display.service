@@ -1,0 +1,19 @@
+[Unit]
+Description=Prayer Times Ireland — framebuffer display (no X, no browser)
+After=multi-user.target network-online.target
+Wants=network-online.target
+Conflicts=getty@tty1.service
+
+[Service]
+Environment=NEO_SECONDS=1
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/prayer-times-neo/neo_display.py
+# The display owns /dev/fb0; the scheduler is not latency-critical.
+Nice=-5
+Restart=always
+RestartSec=15
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

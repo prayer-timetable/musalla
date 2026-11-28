@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+tools/parity/.dart_tool/
+tools/parity/pubspec.lock
+*.snap
