@@ -74,6 +74,38 @@ mounted sideways can show the portrait layout on a 1920×1080 panel with no
 The 1 Hz update only rewrites the countdown/clock band (and only that part of
 the rotated panel), so the SD card sees no writes and the CPU stays cool.
 
+## Themes
+
+All 13 themes from the app are here, and each one now has its **own**
+background colour — no `#FFFFFF` canvas, no two themes sharing a beige, no
+flattened `#000000`:
+
+```
+Default #AABECF   Olive #CFC7AA   Classic #2D3142   Dusk #9BA4EE
+Dawn    #B2E3FF   Pastel #EDD8A9  Lime    #A2EC9D   Lilac #CFB4FE
+Sunny   #FFE793   Gray   #AAB5CF  Midnight #182166  Maroon #511313
+Dzemat  #195498
+```
+
+`ScreenPalette` in `app/themes.py` rebuilds what the Flutter app achieved with
+layered `primary`/`primaryContainer` and a dark stroke on accent text, then
+enforces contrast with a binary search on HSL lightness:
+
+| Element | Target |
+|---|---|
+| prayer names, times, clocks | **>= 7:1** on canvas and panel |
+| dates, Hijri line, column headers, `--` | **>= 4.5:1** |
+| `NEXT`, countdown, accent text | **>= 4.5:1** |
+| next-prayer row text | **>= 5:1** on the tinted row |
+| landscape panel | **>= 1.25:1** against the canvas |
+
+```bash
+python3 tools/verify_themes.py          # table + pass/fail for all 13
+```
+
+It fails the build if a theme turns white, duplicates another's canvas, or drops
+below a target — the audit that produced the table above.
+
 ## Overlays
 
 Same three states as the app, all **light-on-dark** regardless of theme:
@@ -212,6 +244,7 @@ data/                 generated JSON (cities, themes, strings, hijri)
 fonts/                Lato, Noto Naskh Arabic, Noto Sans Bengali (OFL)
 assets/logo.png       default mark, replaceable
 systemd/              neo-display.service, wifi-unblock.service
-tools/                export_from_flutter, verify_parity, demo, fb_true, measure_1hz
+tools/                export_from_flutter, verify_parity, verify_themes, demo,
+                      fb_true, measure_1hz, vm_test
 install.sh            Pi installer
 ```

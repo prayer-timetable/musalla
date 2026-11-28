@@ -6,8 +6,9 @@ Right : the timetable, full height, next row highlighted.
 from datetime import timedelta
 
 from hijri import format_date, from_gregorian
-from render_common import blend, digital, fit, font, font_for, measure, new_canvas, rule, text
+from render_common import digital, fit, font, font_for, measure, new_canvas, rule, text
 from strings import STRINGS
+from themes import ScreenPalette
 
 W, H = 1920, 1080
 MARGIN = 80
@@ -23,16 +24,23 @@ def _title(value, locale):
 
 
 def _palette(theme):
-    c = theme.colors
-    background = c.surface
+    """Left panel uses the theme canvas; the right half a stepped companion tone."""
+    p = ScreenPalette.from_theme(theme)
     return {
-        "bg": background,
-        "fg": c.on_surface,
-        "muted": blend(c.on_surface, background, 0.45),
-        "accent": c.secondary,
-        "highlight_bg": blend(c.secondary_container, background, 0.25),
-        "rule": blend(c.on_surface, background, 0.82),
-        "panel": blend(background, c.primary_container, 0.34),
+        "bg": p.bg,
+        "fg": p.fg,
+        "muted": p.muted,
+        "accent": p.accent_text,
+        "accent_bar": p.accent_bar,
+        "rule": p.rule,
+        "panel": p.panel,
+        "panel_fg": p.panel_fg,
+        "panel_muted": p.panel_muted,
+        "panel_rule": p.panel_rule,
+        "highlight_bg": p.highlight_bg,
+        "highlight_border": p.highlight_border,
+        "highlight_fg": p.highlight_fg,
+        "highlight_muted": p.highlight_muted,
     }
 
 
@@ -114,7 +122,7 @@ def _right(draw, schedule, palette):
 
     # panel background and divider
     draw.rectangle([LEFT_RIGHT + 20, 0, W, H], fill=palette["panel"])
-    draw.rectangle([LEFT_RIGHT + 20, 0, LEFT_RIGHT + 24, H], fill=palette["accent"])
+    draw.rectangle([LEFT_RIGHT + 20, 0, LEFT_RIGHT + 24, H], fill=palette["accent_bar"])
 
     col_adhan = 1560 if jamaah_on else PANEL_R
     col_iqamah = PANEL_R
@@ -125,8 +133,9 @@ def _right(draw, schedule, palette):
                              ("IQAMAH", col_iqamah, "ra")):
         if label == "IQAMAH" and not jamaah_on:
             continue
-        text(draw, (x, top), label, font("Lato-Bold", 24), palette["muted"], anchor=anchor)
-    rule(draw, PANEL_X, top + 40, PANEL_R, palette["rule"], 2)
+        text(draw, (x, top), label, font("Lato-Bold", 24), palette["panel_muted"],
+             anchor=anchor)
+    rule(draw, PANEL_X, top + 40, PANEL_R, palette["panel_rule"], 2)
 
     first = top + 70
     bottom = H - 70
@@ -137,12 +146,13 @@ def _right(draw, schedule, palette):
         row_bottom = row_top + row_h - 8
         centre = (row_top + row_bottom) / 2.0
         is_next = index == schedule.next_index and not schedule.is_tomorrow
-        colour = palette["accent"] if is_next else palette["fg"]
+        colour = palette["highlight_fg"] if is_next else palette["panel_fg"]
         if is_next:
             draw.rounded_rectangle([PANEL_X - 18, row_top + 2, PANEL_R + 18, row_bottom - 2],
-                                   radius=24, fill=palette["highlight_bg"])
+                                   radius=24, fill=palette["highlight_bg"],
+                                   outline=palette["highlight_border"], width=3)
             draw.rectangle([PANEL_X - 18, row_top + 2, PANEL_X - 6, row_bottom - 2],
-                           fill=palette["accent"])
+                           fill=palette["accent_bar"])
 
         row_name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
         text(draw, (PANEL_X, centre), row_name,
@@ -154,10 +164,12 @@ def _right(draw, schedule, palette):
         if jamaah_on:
             value = prayer.jamaah_time.strftime("%H:%M") if prayer.is_jamaah_on else "--"
             text(draw, (col_iqamah, centre), value, font("Lato-Regular", 46),
-                 colour if prayer.is_jamaah_on else palette["muted"], anchor="rm")
+                 colour if prayer.is_jamaah_on else
+                 (palette["highlight_muted"] if is_next else palette["panel_muted"]),
+                 anchor="rm")
 
         if index < len(rows) - 1:
-            rule(draw, PANEL_X, row_bottom + 2, PANEL_R, palette["rule"], 2)
+            rule(draw, PANEL_X, row_bottom + 2, PANEL_R, palette["panel_rule"], 2)
 
 
 def render(schedule, theme, settings):

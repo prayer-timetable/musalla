@@ -2,8 +2,8 @@
 from datetime import timedelta
 
 from hijri import format_date, from_gregorian
-from render_common import (blend, digital, fit, font, font_for, icon_phone_off, measure, new_canvas,
-                           rule, text)
+from render_common import (digital, fit, font, font_for, measure, new_canvas, rule, text)
+from themes import ScreenPalette
 from strings import STRINGS, overlay_mobile_lines, overlay_reason_lines
 
 W, H = 1080, 1920
@@ -17,16 +17,19 @@ def _title(value, locale):
 
 
 def _palette(theme):
-    c = theme.colors
-    background = c.surface
+    """Theme colours with every text/background pair contrast-checked."""
+    p = ScreenPalette.from_theme(theme)
     return {
-        "bg": background,
-        "fg": c.on_surface,
-        "muted": blend(c.on_surface, background, 0.45),
-        "accent": c.secondary,
-        "highlight_bg": blend(c.secondary_container, background, 0.25),
-        "rule": blend(c.on_surface, background, 0.82),
-        "sub": blend(c.on_primary_container, background, 0.35),
+        "bg": p.bg,
+        "fg": p.fg,
+        "muted": p.muted,
+        "accent": p.accent_text,
+        "accent_bar": p.accent_bar,
+        "highlight_bg": p.highlight_bg,
+        "highlight_border": p.highlight_border,
+        "highlight_fg": p.highlight_fg,
+        "highlight_muted": p.highlight_muted,
+        "rule": p.rule,
     }
 
 
@@ -138,12 +141,13 @@ def _table(draw, schedule, palette, terms):
         row_bottom = row_top + row_h - gap
         centre = (row_top + row_bottom) / 2.0     # text is anchored to the middle
         is_next = index == schedule.next_index and not schedule.is_tomorrow
-        colour = palette["accent"] if is_next else palette["fg"]
+        colour = palette["highlight_fg"] if is_next else palette["fg"]
         if is_next:
             draw.rounded_rectangle([MARGIN - 20, row_top, W - MARGIN + 20, row_bottom],
-                                   radius=22, fill=palette["highlight_bg"])
+                                   radius=22, fill=palette["highlight_bg"],
+                                   outline=palette["highlight_border"], width=3)
             draw.rectangle([MARGIN - 20, row_top, MARGIN - 10, row_bottom],
-                           fill=palette["accent"])
+                           fill=palette["accent_bar"])
 
         name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
         text(draw, (MARGIN, centre), name, font(font_for(schedule.locale), 48),
@@ -155,7 +159,9 @@ def _table(draw, schedule, palette, terms):
         if jamaah_on:
             value = prayer.jamaah_time.strftime("%H:%M") if prayer.is_jamaah_on else "--"
             text(draw, (col_iqamah, centre), value, font("Lato-Regular", 48),
-                 colour if prayer.is_jamaah_on else palette["muted"], anchor="rm")
+                 colour if prayer.is_jamaah_on else
+                 (palette["highlight_muted"] if is_next else palette["muted"]),
+                 anchor="rm")
 
         if index < len(rows) - 1:
             rule(draw, MARGIN, row_bottom + 2, W - MARGIN, palette["rule"], 2)

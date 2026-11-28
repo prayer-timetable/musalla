@@ -157,12 +157,18 @@ def main():
         frames.append((image, "portrait %s" % locale))
 
     if args.all_themes:
+        portrait_sheet, landscape_sheet = [], []
         for index in range(len(THEMES.themes)):
-            sched, image, size = render_timetable(cfg, when, "portrait", theme_index=index)
             theme = THEMES.by_index(index)
-            image.save(os.path.join(args.out, "theme-%02d-%s.png"
-                                    % (index, theme.name.lower())))
-            frames.append((image, "theme %s" % theme.name))
+            for layout, sheet in (("portrait", portrait_sheet),
+                                  ("landscape", landscape_sheet)):
+                sched, image, size = render_timetable(cfg, when, layout, theme_index=index)
+                image.save(os.path.join(args.out, "theme-%02d-%s-%s.png"
+                                        % (index, theme.name.lower(), layout)))
+                sheet.append((image, theme.name))
+                frames.append((image, "theme %s %s" % (theme.name, layout)))
+        contact_sheet(portrait_sheet, os.path.join(args.out, "themes-portrait.png"), 5)
+        contact_sheet(landscape_sheet, os.path.join(args.out, "themes-landscape.png"), 4)
 
     # A 90° panel sample (a TV mounted sideways)
     sched, image, size = render_timetable(cfg, when, "portrait")

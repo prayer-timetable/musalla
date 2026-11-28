@@ -253,8 +253,14 @@ class Schedule:
         return self.prayers[self.next_index] if self.prayers else None
 
     def next_is_jamaah_pending(self):
+        """Between the adhan and the iqamah.
+
+        Matches `isJamaahPendingProvider` in the app: it only checks
+        `isJamaahOn`, so a Jumu'ah sitting counts too (its countdown targets
+        the iqamah).
+        """
         prayer = self.next_prayer
-        return bool(prayer and prayer.is_jamaah_on and not prayer.is_jummuah
+        return bool(prayer and prayer.is_jamaah_on
                     and prayer.prayer_time <= self.now < prayer.jamaah_time)
 
     def target_time(self):

@@ -106,7 +106,10 @@ def export_themes(app):
             colours[key] = "#%02X%02X%02X" % ((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF)
         themes.append({
             "id": var,
-            "name": name.group(1) if name else var,
+            # dzematTheme is exported as "Default" upstream; name it after the
+            # palette so the admin pickers show 13 distinct themes.
+            "name": "Dzemat" if var == "dzematTheme"
+                    else (name.group(1) if name else var),
             "dark": (dark.group(1) == "true") if dark else False,
             "colors": colours,
         })
