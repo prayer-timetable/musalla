@@ -125,6 +125,28 @@ def build_day(day, settings, city, locale_names):
     return out
 
 
+def jummuah_sittings(settings):
+    """Distinct Friday sittings as [(hour, minute)], first one first.
+
+    Both flags can be on with the same time (a copied config, or a second
+    sitting left enabled after it stopped being used). Identical times are one
+    sitting, so the screen shows "Jummuah" rather than "Jummuah 1"/"Jummuah 2"
+    stacked on the same minute.
+    """
+    raw = []
+    if settings.get("jummuah1Enabled"):
+        raw.append(settings.get("jummuahTime") or [13, 15])
+    if settings.get("jummuah2Enabled"):
+        raw.append(settings.get("jummuahTime2") or [14, 0])
+    seen, unique = set(), []
+    for hour, minute in raw:
+        key = (int(hour), int(minute))
+        if key not in seen:
+            seen.add(key)
+            unique.append(key)
+    return unique
+
+
 def displayed(prayers, settings, names, terms, day_is_friday):
     """Apply Jumu'ah substitution, exactly like `_buildDisplayedPrayers`."""
     if not prayers:
@@ -134,25 +156,20 @@ def displayed(prayers, settings, names, terms, day_is_friday):
 
     prefix = terms.get("jummuah", "Jummuah")
     minutes = int(settings.get("jummuahMinutes", 45))
-    one = settings.get("jummuah1Enabled")
-    two = settings.get("jummuah2Enabled")
     base = prayers[0].prayer_time.date()
+    sittings = jummuah_sittings(settings)
+    numbered = len(sittings) > 1
 
     out = []
     for index, prayer in enumerate(prayers):
         if index != 2:
             out.append(prayer)
             continue
-        if one:
-            h, m = settings.get("jummuahTime") or [13, 15]
-            start = datetime(base.year, base.month, base.day, int(h), int(m))
-            out.append(Prayer("%s 1" % prefix if two else prefix, start,
-                              start + timedelta(minutes=minutes), True, 2, True))
-        if two:
-            h, m = settings.get("jummuahTime2") or [14, 0]
-            start = datetime(base.year, base.month, base.day, int(h), int(m))
-            out.append(Prayer("%s 2" % prefix if one else prefix, start,
-                              start + timedelta(minutes=minutes), True, 2, True))
+        for number, (hour, minute) in enumerate(sittings, 1):
+            start = datetime(base.year, base.month, base.day, hour, minute)
+            name = ("%s %d" % (prefix, number)) if numbered else prefix
+            out.append(Prayer(name, start, start + timedelta(minutes=minutes),
+                              True, 2, True))
     return out
 
 
@@ -208,17 +225,13 @@ class Schedule:
         if now.weekday() == 4:
             minutes = int(self.settings.get("jummuahMinutes", 45))
             prefix = terms.get("jummuah", "Jummuah")
-            one = self.settings.get("jummuah1Enabled")
-            two = self.settings.get("jummuah2Enabled")
-            for enabled, key, label in (
-                    (one, "jummuahTime", "%s 1" % prefix if two else prefix),
-                    (two, "jummuahTime2", "%s 2" % prefix if one else prefix)):
-                if not enabled:
-                    continue
-                h, m = self.settings.get(key) or [13, 15]
-                start = datetime(now.year, now.month, now.day, int(h), int(m))
+            sittings = jummuah_sittings(self.settings)
+            numbered = len(sittings) > 1
+            for number, (hour, minute) in enumerate(sittings, 1):
+                start = datetime(now.year, now.month, now.day, hour, minute)
                 end = start + timedelta(minutes=minutes + OVERLAY_MINUTES)
                 if start <= now < end:
+                    label = ("%s %d" % (prefix, number)) if numbered else prefix
                     return Prayer(label, start, start + timedelta(minutes=minutes),
                                   True, 2, True)
 

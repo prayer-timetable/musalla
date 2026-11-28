@@ -96,7 +96,7 @@ enforces contrast with a binary search on HSL lightness:
 | prayer names, times, clocks | **>= 7:1** on canvas and panel |
 | dates, Hijri line, column headers, `--` | **>= 4.5:1** |
 | `NEXT`, countdown, accent text | **>= 4.5:1** |
-| next-prayer row text | **>= 5:1** on the tinted row |
+| next-prayer row text | **>= 4.5:1** (it uses the accent on the canvas) |
 | landscape panel | **>= 1.25:1** against the canvas |
 
 ```bash
@@ -135,6 +135,12 @@ Covers everything the Flutter settings screen does: online mode + server
 presets, per-prayer jamaah (on/method/hours/mins), hijri offset, join prayers,
 Jumu'ah 1 & 2, layout + rotation, screen options, power save, city, theme,
 organisation name, language.
+
+On a Friday, Dhuhr is replaced by one row per enabled sitting. **One sitting is
+just `Jummuah`** (no number); two distinct times become `Jummuah 1` and
+`Jummuah 2`. If both flags are on at the same time they are one sitting, so the
+screen never shows two rows for the same minute. `tools/verify_jumuah.py`
+covers the four combinations and the in-progress overlay.
 
 ### LAN web admin (`http://<pi-ip>:8080/`)
 
@@ -197,6 +203,18 @@ back lands in the work dir as `panel.png`.
 Without the virtio-gpu package QEMU has no display device in this build, so the
 script points `NEO_FB` at a file for the service and exercises the same sink
 code; `/dev/fb0` itself is then only covered by the real Pi.
+
+**A cloud image will not give you `/dev/fb0` by itself.** Debian's
+`+deb13-cloud-arm64` kernel is trimmed and ships no `virtio_gpu` module, so the
+GPU attaches (a third `virtio` device appears) but no DRM node is created. Install
+the generic kernel inside the guest first:
+
+```bash
+sudo apt-get install -y --no-install-recommends linux-image-arm64 && sudo reboot
+```
+
+Then `-device virtio-gpu-device,xres=1080,yres=1920` produces a 1080x1920
+`/dev/fb0` and `neo-fb-capture` reads it back.
 
 ## Data and where it comes from
 
@@ -267,6 +285,6 @@ fonts/                Lato, Noto Naskh Arabic, Noto Sans Bengali (OFL)
 assets/logo.png       default mark, replaceable
 systemd/              neo-display.service, wifi-unblock.service
 tools/                export_from_flutter, verify_parity, verify_themes, demo,
-                      fb_true, measure_1hz, vm_test
+                      verify_jumuah, fb_true, measure_1hz, vm_test
 install.sh            Pi installer
 ```
