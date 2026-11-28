@@ -47,13 +47,18 @@ def _header(draw, schedule, palette, settings):
                                    schedule.now.year)
                  if locale != "arabic" else
                  "%d %s %d" % (schedule.now.day, month_short, schedule.now.year))
-    text(draw, (MARGIN, 186), date_line, font(font_for(locale), 38), palette["fg"])
+
+    # Date and the live clock share the row; the clock keeps seconds so it is
+    # readable at a glance from the back of the hall.
+    text(draw, (MARGIN, 158), date_line, font(font_for(locale), 36), palette["fg"])
+    text(draw, (W - MARGIN, 154), schedule.now.strftime("%H:%M:%S"),
+         font("Lato-Bold", 38), palette["fg"], anchor="ra")
 
     hijri = from_gregorian(*_hijri_shift(schedule))
-    text(draw, (MARGIN, 242), format_date(hijri, "d MMMM yyyy", locale),
-         font("NotoNaskhArabic" if locale == "arabic" else "Lato-Regular", 30),
+    text(draw, (MARGIN, 208), format_date(hijri, "d MMMM yyyy", locale),
+         font("NotoNaskhArabic" if locale == "arabic" else "Lato-Regular", 28),
          palette["muted"], direction="rtl" if locale == "arabic" else None)
-    rule(draw, MARGIN, 300, W - MARGIN, palette["accent"], 5)
+    rule(draw, MARGIN, 252, W - MARGIN, palette["accent"], 5)
 
 
 def _hijri_shift(schedule):
@@ -72,13 +77,13 @@ def _next_block(draw, schedule, palette, settings):
     text(draw, (MARGIN, 336), label, font("Lato-Bold", 26), palette["accent"])
 
     hero = _title(prayer.name, schedule.locale)
-    name_font = fit(draw, hero, font_for(schedule.locale, "black"), 92, 40, W - 2 * MARGIN)
-    text(draw, (MARGIN, 368), hero, name_font, palette["fg"])
+    name_font = fit(draw, hero, font_for(schedule.locale, "black"), 76, 36, W - 2 * MARGIN)
+    text(draw, (MARGIN, 366), hero, name_font, palette["fg"])
 
     pending = prayer.is_jamaah_on and schedule.next_is_jamaah_pending()
     target = prayer.jamaah_time if pending else prayer.prayer_time
-    text(draw, (MARGIN, 470), target.strftime("%H:%M"),
-         font("Lato-Black", 116), palette["fg"])
+    text(draw, (MARGIN, 456), target.strftime("%H:%M"),
+         font("Lato-Black", 96), palette["fg"])
 
     detail = "%s %s" % (_title(prayer.name, schedule.locale),
                         STRINGS.terms(schedule.locale)["iqamah"] if pending
@@ -100,11 +105,6 @@ def band_image(schedule, palette):
     # tomorrow's Fajr.
     label = "IN " + digital(schedule.count_down())
     text(draw, (MARGIN, 6), label, font("Lato-Bold", 46), palette["accent"])
-
-    clock = schedule.now.strftime("%H:%M:%S")
-    fnt = font("Lato-Regular", 32)
-    width, _ = measure(draw, clock, fnt)
-    text(draw, (W - MARGIN - width, 18), clock, fnt, palette["muted"])
 
     # progress bar under the strip
     bar_y = BAND_H - 10
