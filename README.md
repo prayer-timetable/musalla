@@ -100,6 +100,11 @@ The result is a `.zip` for **Raspberry Pi Imager → Use custom** (or
 `xz -dc neo-pi.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync`)
 plus a `.sha256`.
 
+The build ends by mounting its own output read-only and checking that the app,
+the fonts, the config, the user, the SSH key, the units and the boot-partition
+tweaks are actually in it — and refuses to compress if the image is still
+mounted. A bad card fails the build here rather than in a masjid.
+
 ### Wi-Fi before the first boot (no keyboard needed)
 
 The panel can join a network with a keyboard (Space → Tab ×4), but a masjid

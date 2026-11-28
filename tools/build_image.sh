@@ -24,7 +24,6 @@ HOSTNAME_=${NEO_HOSTNAME:-prayer}
 COUNTRY=${NEO_COUNTRY:-IE}
 SSH_KEY=${NEO_SSH_KEY:-$HOME/.ssh/id_ed25519.pub}
 SHRINK=${SHRINK:-0}
-STAGE=latest
 
 say() { printf '\n== %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -38,21 +37,65 @@ while [ $# -gt 0 ]; do
         --hostname) HOSTNAME_=$2; shift 2 ;;
         --country) COUNTRY=$2; shift 2 ;;
         --ssh-key) SSH_KEY=$2; shift 2 ;;
-        --stage) STAGE=$2; shift 2 ;;
         --shrink) SHRINK=1; shift ;;
         --work) WORK=$2; shift 2 ;;
-        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
         *) die "unknown option: $1" ;;
     esac
 done
 
 [ "$(id -u)" = 0 ] || die "run as root (it mounts a disk image)"
-for tool in curl xz losetup mount chroot zip; do
+for tool in curl xz losetup mount umount chroot zip; do
     command -v "$tool" >/dev/null || die "$tool is missing"
 done
 
 mkdir -p "$WORK" "$(dirname "$OUT")"
 cd "$WORK"
+
+IMG=$WORK/neo-pi.img
+BOOT=$WORK/boot
+ROOT=$WORK/root
+LOOP=""
+
+# ------------------------------------------------------------------- safety net
+
+cleanup() {
+    set +e
+    sync
+    umount "$ROOT/boot/firmware" 2>/dev/null
+    umount -R "$ROOT" 2>/dev/null
+    umount "$BOOT" 2>/dev/null
+    if mountpoint -q "$ROOT" || mountpoint -q "$BOOT"; then
+        umount -l -R "$ROOT" 2>/dev/null
+        umount -l "$BOOT" 2>/dev/null
+        sleep 1
+    fi
+    [ -n "$LOOP" ] && losetup -d "$LOOP" 2>/dev/null
+    rmdir "$ROOT" "$BOOT" 2>/dev/null
+    set -e
+}
+
+assert_clean() {
+    mountpoint -q "$ROOT" && die "$ROOT is still mounted; refusing to continue"
+    mountpoint -q "$BOOT" && die "$BOOT is still mounted; refusing to continue"
+    if losetup -a | grep -qF "$IMG"; then
+        die "a loop device is still attached to $IMG; refusing to continue"
+    fi
+}
+
+# A previous run that died badly leaves the image attached; detach it rather
+# than stacking a second loop on the same file.
+if losetup -a | grep -qF "$IMG"; then
+    say "detaching a loop device left over from an earlier run"
+    losetup -a | grep -F "$IMG" | cut -d: -f1 | while read -r dev; do
+        umount -l -R "$ROOT" 2>/dev/null || true
+        umount -l "$BOOT" 2>/dev/null || true
+        losetup -d "$dev" 2>/dev/null || true
+    done
+fi
+rm -rf "$ROOT" "$BOOT"
+mkdir -p "$ROOT" "$BOOT"
+trap cleanup EXIT
 
 # ------------------------------------------------------------------ base image
 if [ -z "$BASE" ]; then
@@ -81,7 +124,6 @@ if [ -z "$BASE" ]; then
 fi
 [ -f "$BASE" ] || die "no base image at $BASE"
 
-IMG=$WORK/neo-pi.img
 if [ ! -f "$IMG" ] || [ "$BASE" -nt "$IMG" ]; then
     say "unpacking $(basename "$BASE")"
     case "$BASE" in
@@ -90,28 +132,24 @@ if [ ! -f "$IMG" ] || [ "$BASE" -nt "$IMG" ]; then
         *.img) cp "$BASE" "$IMG" ;;
         *) die "unsupported base: $BASE" ;;
     esac
+else
+    say "reusing the unpacked image"
 fi
 chmod 644 "$IMG"
+assert_clean
 
 # --------------------------------------------------------------------- mounting
 say "mounting"
 LOOP=$(losetup --find --show --partscan "$IMG")
-BOOT=$WORK/boot
-ROOT=$WORK/root
-cleanup() {
-    set +e
-    for target in "$ROOT/dev/pts" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys" \
-                  "$ROOT/boot/firmware" "$ROOT"; do
-        mountpoint -q "$target" && umount "$target"
-    done
-    [ -n "${LOOP:-}" ] && losetup -d "$LOOP" 2>/dev/null
-    rm -rf "$BOOT" 2>/dev/null
-}
-trap cleanup EXIT
-mkdir -p "$BOOT" "$ROOT"
 mount "${LOOP}p1" "$BOOT"
 mount "${LOOP}p2" "$ROOT"
-mount "$BOOT" "$ROOT/boot/firmware"
+# The boot partition is already mounted at $BOOT; a second mount of a directory
+# needs --bind (mounting it twice by device is not allowed), and the recursive
+# binds must not leak unmounts back to the host.
+mount --bind "$BOOT" "$ROOT/boot/firmware"
+mount -t proc proc "$ROOT/proc"
+mount --rbind --make-rslave /sys "$ROOT/sys"
+mount --rbind --make-rslave /dev "$ROOT/dev"
 
 say "the image is $(du -h "$IMG" | cut -f1), root $(df -h "$ROOT" | awk 'NR==2{print $2}')"
 
@@ -121,10 +159,6 @@ rm -rf "$ROOT/opt/neo-build"
 mkdir -p "$ROOT/opt/neo-build"
 tar -C "$SRC" -cf - --exclude .git --exclude __pycache__ . |
     tar -C "$ROOT/opt/neo-build" -xf -
-
-mount -t proc proc "$ROOT/proc"
-mount --rbind /sys "$ROOT/sys"
-mount --rbind /dev "$ROOT/dev"
 cp /etc/resolv.conf "$ROOT/etc/resolv.conf"
 
 chroot "$ROOT" /bin/bash -c '
@@ -135,8 +169,7 @@ chroot "$ROOT" /bin/bash -c '
 '
 
 say "creating the user and the unattended defaults"
-HASH=$(chroot "$ROOT" /usr/bin/openssl passwd -6 "$PASSWORD" 2>/dev/null ||
-       python3 -c 'import crypt,sys; print(crypt.crypt(sys.argv[1], crypt.mksalt(crypt.METHOD_SHA512)))' "$PASSWORD")
+HASH=$(chroot "$ROOT" /usr/bin/openssl passwd -6 "$PASSWORD")
 chroot "$ROOT" /bin/bash -c "
     set -e
     if ! id -u '$USERNAME' >/dev/null 2>&1; then
@@ -146,29 +179,26 @@ chroot "$ROOT" /bin/bash -c "
     mkdir -p /home/$USERNAME/.ssh
 "
 if [ -n "$SSH_KEY" ] && [ -f "$SSH_KEY" ]; then
-    install -m 600 -o 1000 -g 1000 "$SSH_KEY" "$ROOT/home/$USERNAME/.ssh/authorized_keys" \
-        2>/dev/null || {
-        install -m 600 "$SSH_KEY" "$ROOT/home/$USERNAME/.ssh/authorized_keys"
-        UIDNUM=$(chroot "$ROOT" id -u "$USERNAME")
-        GIDNUM=$(chroot "$ROOT" id -g "$USERNAME")
-        chown -R "$UIDNUM:$GIDNUM" "$ROOT/home/$USERNAME/.ssh"
-    }
+    install -m 600 "$SSH_KEY" "$ROOT/home/$USERNAME/.ssh/authorized_keys"
+    UIDNUM=$(chroot "$ROOT" id -u "$USERNAME")
+    GIDNUM=$(chroot "$ROOT" id -g "$USERNAME")
+    chown -R "$UIDNUM:$GIDNUM" "$ROOT/home/$USERNAME/.ssh"
     echo "  ssh key installed for $USERNAME"
+else
+    echo "  no ssh key found; SSH will need the password"
 fi
 
 printf '%s\n' "$HOSTNAME_" > "$ROOT/etc/hostname"
 sed -i "s/^127.0.1.1.*/127.0.1.1\t$HOSTNAME_/" "$ROOT/etc/hosts"
 
-# SSH on, key and password (the LAN is the intended network).
 chroot "$ROOT" systemctl enable ssh >/dev/null 2>&1 || true
 : > "$BOOT/ssh"
-chmod 644 "$BOOT/ssh"
 
 # Wi-Fi: regulatory domain, no power saving (a hall screen is always up).
 chroot "$ROOT" /bin/bash -c "raspi-config nonint do_wifi_country '$COUNTRY'" \
     >/dev/null 2>&1 || true
 cat > "$ROOT/etc/NetworkManager/conf.d/99-neo.conf" <<'EOF'
-# Always-on display: do not let the radio sleep, and keep a leased address.
+# Always-on display: do not let the radio sleep.
 [connection]
 wifi.powersave = 2
 EOF
@@ -208,17 +238,58 @@ fi
 say "unmounting"
 cleanup
 trap - EXIT
+assert_clean
+
+# ------------------------------------------------------------------ verification
+# The image is a deliverable: prove the important pieces are in it before
+# calling it done (a mounted-while-zipped image is exactly what this catches).
+say "verifying the image"
+VLOOP=$(losetup --find --show --partscan --read-only "$IMG")
+VROOT=$WORK/verify
+mkdir -p "$VROOT"
+trap 'umount "$VROOT" 2>/dev/null; losetup -d "$VLOOP" 2>/dev/null; rmdir "$VROOT" 2>/dev/null' EXIT
+mount -o ro "${VLOOP}p2" "$VROOT"
+
+MISSING=""
+want() {
+    [ -e "$1" ] || MISSING="$MISSING $1"
+}
+want "$VROOT/usr/local/lib/prayer-times-neo/app/neo_display.py"
+want "$VROOT/usr/local/lib/prayer-times-neo/app/wifi.py"
+want "$VROOT/usr/local/lib/prayer-times-neo/app/fonts/Lato-Black.ttf"
+want "$VROOT/usr/local/bin/neo-ctl"
+want "$VROOT/usr/local/bin/neo-admin"
+want "$VROOT/usr/local/bin/neo-wifi-provision"
+want "$VROOT/etc/systemd/system/neo-display.service"
+want "$VROOT/etc/systemd/system/neo-wifi-provision.service"
+want "$VROOT/etc/systemd/system/multi-user.target.wants/neo-display.service"
+want "$VROOT/etc/prayer-times-neo/config.json"
+want "$VROOT/etc/NetworkManager/conf.d/99-neo.conf"
+want "$VROOT/home/$USERNAME/.ssh/authorized_keys"
+grep -q "^$USERNAME:" "$VROOT/etc/passwd" || MISSING="$MISSING passwd:$USERNAME"
+[ "$(cat "$VROOT/etc/hostname")" = "$HOSTNAME_" ] || MISSING="$MISSING hostname"
+grep -q consoleblank=0 "$BOOT/cmdline.txt" || MISSING="$MISSING consoleblank"
+grep -q disable_splash=1 "$BOOT/config.txt" || MISSING="$MISSING disable_splash"
+want "$BOOT/ssh"
+want "$BOOT/neo-wifi.txt.example"
+[ -x "$VROOT/usr/bin/python3" ] || MISSING="$MISSING python3"
+
+umount "$VROOT"
+losetup -d "$VLOOP"
+rmdir "$VROOT" 2>/dev/null || true
+trap - EXIT
+assert_clean
+[ -z "$MISSING" ] || die "the image is missing:$MISSING"
+echo "  everything neo needs is in the image"
 
 # ------------------------------------------------------------------- compressing
 say "compressing (this takes a while under emulation)"
 rm -f "$OUT"
-if [ "${OUT##*.}" = "zip" ]; then
-    zip -1 -q -j "$OUT" "$IMG"
-else
-    XZ_OPT="-T0 -6" xz -c "$IMG" > "$OUT"
-fi
-sha256sum "$(basename "$OUT")" > "$OUT.sha256" 2>/dev/null ||
-    (cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
+case "$OUT" in
+    *.zip) zip -1 -q -j "$OUT" "$IMG" ;;
+    *) XZ_OPT="-T0 -6" xz -c "$IMG" > "$OUT" ;;
+esac
+(cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
 
 say "done"
 printf '  image : %s (%s)\n' "$OUT" "$(du -h "$OUT" | cut -f1)"
