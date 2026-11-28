@@ -494,6 +494,25 @@ Space draws them on the panel instead.
 - OTA updates. Updating is `git pull` (or a new image); the unit restarts
   itself if it ever dies.
 
+## Checks
+
+None of these need a framebuffer, a radio or a Pi — they drive the real code
+headlessly and fail loudly:
+
+```bash
+python3 tools/verify_parity.py            # every time against the Dart library
+python3 tools/verify_themes.py            # 13 themes: distinct canvases, contrast
+python3 tools/verify_day.py               # today's table, tomorrow's Fajr, Isha's rule
+python3 tools/verify_ticks.py             # 1 Hz strips match the frame pixel for pixel
+python3 tools/verify_settings.py          # panel: key map, every row reachable, caret, save
+python3 tools/verify_i18n.py              # labels in each locale + no missing glyphs
+python3 tools/verify_wifi.py              # scan/join against recorded nmcli/wpa_cli output
+python3 tools/verify_jumuah.py            # one sitting vs two, duplicates, overlay
+```
+
+`tools/vm_smoke.sh` is the end-to-end one: it boots the arm64 VM, installs,
+checks the 1 Hz band, presses Space, and pulls the frame back.
+
 ## Files
 
 ```
