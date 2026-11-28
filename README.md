@@ -19,7 +19,7 @@ same 13 themes, same multilingual overlays. Only the rendering stack changed.
 | Stack | Flutter + GTK on X/Wayland | Python 3 + Pillow → `/dev/fb0` |
 | RAM | ~300 MB+ | ~50 MB |
 | Boot | desktop session | `multi-user.target`, ~15 s |
-| Input | mouse/keyboard | SSH (TUI), LAN web page, `neo-ctl` |
+| Input | mouse/keyboard | a keyboard at the panel (Space), SSH (TUI), LAN web page, `neo-ctl` |
 | Timetable | `prayer_timetable` Dart | ported 1:1, verified against Dart |
 
 **One deliberate departure:** after the last prayer the app replaces the whole
@@ -54,11 +54,14 @@ The installer:
 1. checks `python3` + Pillow (installs `python3-pil fonts-dejavu-core tzdata`
    only if missing) and reports whether Pillow has `raqm` (Arabic shaping)
 2. installs the app to `/usr/local/lib/prayer-times-neo`, plus `neo-ctl`,
-   `neo-admin`, `neo-fb-capture` in `/usr/local/bin`
+   `neo-admin`, `neo-fb-capture` and `neo-wifi-provision` in `/usr/local/bin`
 3. writes a default `/etc/prayer-times-neo/config.json` (never overwrites one)
-4. enables `neo-display.service` and `wifi-unblock.service`
-5. disables `lightdm`, `display-manager`, `getty@tty1`; sets `multi-user.target`
-6. starts the display and prints the LAN admin URL
+4. reports which Wi-Fi backend it found (`nmcli`, `wpa_cli`, or neither)
+5. enables `neo-display.service`, `wifi-unblock.service` and the optional
+   `neo-wifi-provision.service` (the `neo-wifi.txt` on the boot partition)
+6. disables `lightdm`, `display-manager`, `getty@tty1`; sets `multi-user.target`
+7. starts the display and prints the LAN admin URL — on a booted system; when
+   run inside an image being built it only enables the units
 
 Verify **from the glass**, not from the service:
 
@@ -186,6 +189,10 @@ Bosnian and Arabic. What changes with the language:
 | footer | Today @ Dublin | Danas @ Dublin | اليوم @ Dublin |
 | overlays | Prayer will begin after: | Namaz će početi za: | ستبدأ الصلاة بعد: |
 
+The settings screen itself (panel and `neo-admin`) stays in English: it is the
+admin surface, and translating forty field labels is a different job from the
+timetable on the wall. The words above are the display.
+
 The weekday comes from the locale table rather than `strftime`, which is always
 English. Bosnian keeps days and months lower case, Arabic uses its own comma and
 is drawn RTL, and Arabic text uses Noto Naskh — Lato has no Arabic glyphs, so
@@ -236,7 +243,7 @@ the next frame shows it.
 
 The display reads the keyboard straight from `/dev/input/event*` (evdev) —
 there is no terminal and no X. Mice, power buttons and other EV_KEY devices are
-ignored: only a device that reports KEY_SPACE and KEY_A counts as a keyboard.
+ignored: only a device that reports KEY_SPACE counts as a keyboard.
 `journalctl -u neo-display` logs `keyboard: <name> (/dev/input/eventN)` at
 start-up, or `none attached`.
 
@@ -281,9 +288,11 @@ DIRECT-printer                                 41%  WPA2
 
 `Up/Down` to pick one, `Enter` to join. A secured network asks for the password
 on the row (masked with `•`), `Enter` joins, `Esc` cancels; an open network
-joins straight away. Scanning and connecting both run in the background, so the
-clock keeps ticking and the screen stays responsive; the result replaces the
-notice at the foot of the screen, e.g. `· connected to Mosque (192.168.8.42)`.
+joins straight away. On the panel, scanning and connecting run in the
+background, so the clock keeps ticking and the screen stays responsive, and the
+result replaces the notice at the foot of the screen, e.g.
+`· connected to Mosque (192.168.8.42)`. In `neo-admin` they wait in the terminal
+like any other command.
 
 - **Backend:** NetworkManager via `nmcli` (Raspberry Pi OS Bookworm+ and
   Omarchy). Images still on `wpa_supplicant` + `dhcpcd` fall back to `wpa_cli`,
@@ -332,6 +341,8 @@ python3 neo_display.py --render-at 2026-11-27T14:30 --out /tmp/frame.png
 python3 neo_display.py --render-at 2026-11-27T07:30:18 --out /tmp/countdown.png
 python3 neo_display.py --dump --render-at 2026-11-27T14:30
 python3 neo_display.py --dry-run            # loops, prints redraws, never writes fb0
+python3 neo_display.py --settings --out /tmp/settings.png            # the panel's settings screen
+python3 neo_display.py --settings --keys tab,down,right --out /tmp/s.png  # ... posed with keys
 
 cd ..
 python3 tools/demo.py --date 2026-11-27 --all-themes   # full state tour + contact sheet
@@ -475,6 +486,13 @@ Space draws them on the panel instead.
   a kernel built without `CONFIG_FB`, tell me and I'll add the ioctl path.
 - Per-prayer overlay length (10 min is a constant, like the app's
   `overlayAfterIqamahDuration`).
+- Wi-Fi on the **LAN web page**. The panel and `neo-admin` can join a network;
+  the web page is deliberately left out because it is only reachable once the
+  box is already on a network (a chicken-and-egg page would be the one thing you
+  cannot use). `neo-wifi.txt` on the boot partition covers the keyboard-less
+  case.
+- OTA updates. Updating is `git pull` (or a new image); the unit restarts
+  itself if it ever dies.
 
 ## Files
 
@@ -500,10 +518,11 @@ app/
 data/                 generated JSON (cities, themes, strings, hijri)
 fonts/                Lato, Noto Naskh Arabic, Noto Sans Bengali (OFL)
 assets/logo.png       default mark, replaceable
-systemd/              neo-display.service, wifi-unblock.service
-tools/                export_from_flutter, verify_parity, verify_themes, demo,
-                      verify_jumuah, verify_day, verify_settings, verify_ticks,
-                      verify_i18n, verify_wifi, fb_true, uinput_keys,
-                      measure_1hz, vm_test
+systemd/              neo-display, wifi-unblock, neo-wifi-provision
+tools/                build_image.sh, neo-wifi-provision.sh, export_from_flutter,
+                      verify_parity, verify_themes, demo, verify_jumuah,
+                      verify_day, verify_settings, verify_ticks, verify_i18n,
+                      verify_wifi, fb_true, uinput_keys, measure_1hz,
+                      vm_smoke.sh, vm_test.sh
 install.sh            Pi installer
 ```
