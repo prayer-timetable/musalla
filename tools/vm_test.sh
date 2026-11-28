@@ -13,7 +13,7 @@ set -eu
 IMAGE=${1:-}
 PORT_SSH=${PORT_SSH:-2222}
 PORT_WEB=${PORT_WEB:-8080}
-WORK=${WORK:-/tmp/neo-work/resources/neo-vm}
+WORK=${WORK:-$HOME/neo-vm}
 
 if [ -z "$IMAGE" ]; then
   echo "usage: $0 <raspios-lite-arm64.img>"

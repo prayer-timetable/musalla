@@ -3,3 +3,5 @@ __pycache__/
 tools/parity/.dart_tool/
 tools/parity/pubspec.lock
 *.snap
+neo-demo/
+demo/

@@ -108,7 +108,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", help="config.json to use for the tour")
     ap.add_argument("--date", help="YYYY-MM-DD (default: today)")
-    ap.add_argument("--out", default=os.path.join(HERE, "..", "..", "..", "resources", "neo-demo"))
+    ap.add_argument("--out", default="neo-demo")
     ap.add_argument("--cols", type=int, default=4)
     ap.add_argument("--all-themes", action="store_true",
                     help="also render the timetable in every theme")
