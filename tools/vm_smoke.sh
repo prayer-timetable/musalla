@@ -97,9 +97,11 @@ qemu-system-aarch64 \
   -bios "$FIRMWARE" \
   -drive if=virtio,format=qcow2,file="$WORK/disk.qcow2" \
   "${GPU[@]}" \
+  -device virtio-keyboard-device \
   -device virtio-net-pci,netdev=n0 \
   -netdev user,id=n0,hostfwd=tcp::"$SSH_PORT"-:22,hostfwd=tcp::"$WEB_PORT"-:8080 \
   -smbios 'type=1,serial=ds=nocloud-net;s=http://10.0.2.2:8000/' \
+  -monitor unix:"$WORK/mon.sock",server=on,wait=off \
   -display none -serial file:"$WORK/serial.log" \
   > "$WORK/qemu.log" 2>&1 &
 QEMU_PID=$!
@@ -192,6 +194,43 @@ if len(band_colours) < 5:
     raise SystemExit("FAIL: the 1 Hz band is blank")
 print("  image %s" % png)
 PYCHECK
+
+echo "== Space opens the settings screen on the panel =="
+$SSH 'sudo modprobe uinput 2>/dev/null' || true
+if $SSH 'test -c /dev/uinput'; then
+  TABLE_SHA=$($SSH "sudo md5sum $SINK" 2>/dev/null | cut -d' ' -f1)
+  $SSH 'sudo python3 ~/neo/tools/uinput_keys.py --delay 4 --hold-open 2 space' \
+    >/dev/null 2>&1 || true
+  sleep 3
+  if $SSH 'sudo journalctl -u neo-display --since "-2 min" --no-pager' \
+      | grep -q "settings open"; then
+    echo "  a key press opened the settings screen"
+  else
+    echo "  FAIL: Space did not reach the display"
+    $SSH 'sudo journalctl -u neo-display -n 12 --no-pager' | sed 's/^/    /'
+  fi
+  PANEL_SHA=$($SSH "sudo md5sum $SINK" 2>/dev/null | cut -d' ' -f1)
+  if [ -n "$TABLE_SHA" ] && [ "$TABLE_SHA" != "$PANEL_SHA" ]; then
+    echo "  the panel changed when the settings opened"
+  else
+    echo "  NOTE: the panel did not change (same second?)"
+  fi
+  if [ "$SINK" = "/dev/fb0" ]; then
+    $SSH 'sudo neo-fb-capture --out /tmp/settings.png' >/dev/null 2>&1
+    scp -q -P "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      neo@127.0.0.1:/tmp/settings.png "$WORK/panel-settings.png" 2>/dev/null || true
+  fi
+  $SSH 'sudo python3 ~/neo/tools/uinput_keys.py --delay 4 space' >/dev/null 2>&1 || true
+  sleep 3
+  if $SSH 'sudo journalctl -u neo-display --since "-2 min" --no-pager' \
+      | grep -q "settings closed"; then
+    echo "  and closed it again"
+  else
+    echo "  FAIL: the settings screen did not close"
+  fi
+else
+  echo "  NOTE: no /dev/uinput in the guest, skipping the key test"
+fi
 
 echo "== neo-ctl and the LAN admin =="
 $SSH 'neo-ctl status' | sed 's/^/  /'

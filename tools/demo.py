@@ -17,6 +17,7 @@ sys.path.insert(0, APP)
 import render_landscape  # noqa: E402
 import render_overlays  # noqa: E402
 import render_portrait  # noqa: E402
+import settings_panel  # noqa: E402
 from config import Config  # noqa: E402
 from engine import Schedule, build_day  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
@@ -169,6 +170,16 @@ def main():
                 frames.append((image, "theme %s %s" % (theme.name, layout)))
         contact_sheet(portrait_sheet, os.path.join(args.out, "themes-portrait.png"), 5)
         contact_sheet(landscape_sheet, os.path.join(args.out, "themes-landscape.png"), 4)
+
+    # The settings screen itself, opened with Space on a keyboard at the panel.
+    for layout, size in (("portrait", PORTRAIT), ("landscape", LANDSCAPE)):
+        theme = THEMES.for_locale(int(cfg.prefs.get("theme", 0)),
+                                  cfg.prefs.get("locale", "english"))
+        panel = settings_panel.SettingsPanel(
+            cfg, size, theme, cfg.prefs.get("locale", "english"))
+        image = panel.render(when)
+        image.save(os.path.join(args.out, "settings-%s.png" % layout))
+        frames.append((image, "settings %s (Space)" % layout))
 
     # A 90° panel sample (a TV mounted sideways)
     sched, image, size = render_timetable(cfg, when, "portrait")

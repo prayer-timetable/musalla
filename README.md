@@ -121,8 +121,40 @@ Arabic, Urdu and Bengali are shaped with HarfBuzz/FriBidi through Pillow's
 
 ## Configure
 
-Three front ends, one `/etc/prayer-times-neo/config.json`, picked up by the
-display within a second.
+Four front ends, one `/etc/prayer-times-neo/config.json`, picked up by the
+display within a second. The field list itself lives in one place
+(`app/settings_model.py`), so the panel and the SSH TUI cannot disagree.
+
+### On the panel (a keyboard plugged into the Pi)
+
+**Press Space** while the timetable is showing and the settings appear on the
+screen itself, in the current theme. Space or Esc closes them and the timetable
+repaints.
+
+```
+Space / Esc   open and close
+Up / Down     move between rows
+Left / Right  change the value (toggle, cycle, ±1)
+Enter         toggle or apply; on a text row, edit it
+Tab           jump to the next section
+```
+
+Editing a text row (organisation name, server URL, Jumu'ah time): the value is
+replaced as you type, `Backspace` edits, `Enter` saves, `Esc` cancels. Every
+change is written to `config.json` immediately, so it survives a power cut and
+the next frame shows it.
+
+The display reads the keyboard straight from `/dev/input/event*` (evdev) —
+there is no terminal and no X. Mice, power buttons and other EV_KEY devices are
+ignored: only a device that reports KEY_SPACE and KEY_A counts as a keyboard.
+`journalctl -u neo-display` logs `keyboard: <name> (/dev/input/eventN)` at
+start-up, or `none attached`.
+
+Running the display as a non-root user needs that user in the `input` group:
+
+```bash
+sudo usermod -aG input "$USER"      # then log out and back in
+```
 
 ### `neo-admin` (SSH TUI)
 
@@ -205,16 +237,60 @@ script points `NEO_FB` at a file for the service and exercises the same sink
 code; `/dev/fb0` itself is then only covered by the real Pi.
 
 **A cloud image will not give you `/dev/fb0` by itself.** Debian's
-`+deb13-cloud-arm64` kernel is trimmed and ships no `virtio_gpu` module, so the
-GPU attaches (a third `virtio` device appears) but no DRM node is created. Install
-the generic kernel inside the guest first:
+`+deb13-cloud-arm64` kernel is trimmed: no `virtio_gpu`, so the GPU attaches and
+nothing binds it. Two steps are needed, and neither is obvious.
+
+1. Install the generic kernel **and make the guest boot it** — the cloud image's
+   GRUB entry pins its own kernel, so installing alone changes nothing
+   (`/proc/cmdline` still shows `+deb13-cloud-arm64`). Select the advanced entry,
+   or drop the cloud kernel:
+
+   ```bash
+   sudo apt-get install -y --no-install-recommends linux-image-arm64
+   sudo sed -i 's/^GRUB_DEFAULT=.*/GRUB_DEFAULT="1>2"/' /etc/default/grub
+   sudo update-grub && sudo reboot        # 1>2 = Advanced options > the generic kernel
+   ```
+
+2. Give it a display device that Linux binds **without** a virtio driver:
+   `-device ramfb`. edk2 hands the framebuffer to Linux as `efifb`, so
+   `/dev/fb0` appears at whatever mode the firmware chose (800x600 here).
 
 ```bash
-sudo apt-get install -y --no-install-recommends linux-image-arm64 && sudo reboot
+qemu-system-aarch64 -M virt -cpu max -m 2048 -smp 4 \
+  -bios /usr/share/edk2/aarch64/QEMU_EFI.fd \
+  -drive if=virtio,format=qcow2,file=disk.qcow2 \
+  -device ramfb -display vnc=127.0.0.1:1 \
+  -device virtio-net-pci,netdev=n0 -netdev user,id=n0,hostfwd=tcp::2222-:22
 ```
 
-Then `-device virtio-gpu-device,xres=1080,yres=1920` produces a 1080x1920
-`/dev/fb0` and `neo-fb-capture` reads it back.
+`-device virtio-gpu-device` is tempting but lands on an ACPI virtio-mmio
+transport whose device never binds (it shows as a `virtio` device with no
+`driver` link), so `/dev/fb0` stays absent. `virtio-gpu-pci` is not built in
+every QEMU package.
+
+The framebuffer is then a different size from the layout canvas (800x600 vs
+1080x1920), which the sink scales — including the 1 Hz band, which would
+otherwise be written in the wrong place. That is worth exercising: reading
+`virtual_size` as one `"800,600"` file rather than a directory is what made the
+sink fall back to 1080x1920 and fail with `OSError: [Errno 27] File too large`
+on a panel of any other size.
+
+### Typing into the guest
+
+There is no keyboard device the guest can bind, so the test injects keys with
+`uinput` — a real kernel input device, so the display's evdev reader sees it
+exactly like a USB keyboard:
+
+```bash
+ssh -p 2222 neo@127.0.0.1 'sudo modprobe uinput'
+ssh -p 2222 neo@127.0.0.1 \
+  'sudo python3 ~/neo/tools/uinput_keys.py --delay 4 space'
+journalctl -u neo-display | grep settings      # -> settings open (space on the panel)
+```
+
+`tools/vm_smoke.sh` does all of this: it boots the guest, installs neo, presses
+Space, checks the journal and that the panel changed, presses it again, and
+saves what the framebuffer showed to `panel.png` / `panel-settings.png`.
 
 ## Data and where it comes from
 
@@ -255,6 +331,11 @@ sudo systemctl restart neo-display
 
 Config lives outside the unit, so edits take effect without a restart.
 
+The unit runs as root (it owns `/dev/fb0` and `/dev/input`), so the panel's
+keyboard needs no extra group. `Conflicts=getty@tty1.service` keeps the console
+getty away from the framebuffer; there is no TTY involved in showing settings —
+Space draws them on the panel instead.
+
 ## Not implemented yet
 
 - Direct KMS/DRM dumb-buffer output. Every Raspberry Pi OS image ships fbdev
@@ -278,13 +359,17 @@ app/
   fb_sink.py          /dev/fb0 (stride, bpp, rotation) or PNG sink
   config.py           config.json + online settings sync
   web_admin.py        LAN admin + /preview.png
-  tui_admin.py        neo-admin (curses)
+  tui_admin.py        neo-admin (curses over SSH)
+  settings_model.py   the fields themselves (TUI + panel share this)
+  settings_panel.py   the same fields drawn on /dev/fb0 (Space)
+  keys.py             evdev keyboard reader (no X, no tty)
   ctl.py              neo-ctl
 data/                 generated JSON (cities, themes, strings, hijri)
 fonts/                Lato, Noto Naskh Arabic, Noto Sans Bengali (OFL)
 assets/logo.png       default mark, replaceable
 systemd/              neo-display.service, wifi-unblock.service
 tools/                export_from_flutter, verify_parity, verify_themes, demo,
-                      verify_jumuah, fb_true, measure_1hz, vm_test
+                      verify_jumuah, verify_settings, vm_keys, fb_true,
+                      measure_1hz, vm_test
 install.sh            Pi installer
 ```

@@ -6,6 +6,8 @@
   neo-display.py --render-at 2026-11-27T12:50 --out /tmp/frame.png
   neo-display.py --dump               print the day's timetable and next/prev
   neo-display.py --dry-run            loop, but report redraws instead of writing
+  neo-display.py --settings --out x.png --keys down,right
+                                      the on-panel settings screen (Space opens it)
 
 The timetable logic lives in `engine.py` (a port of prayer_timetable's map mode
 exactly as prayer-times-ireland calls it); the look lives in
@@ -25,6 +27,7 @@ if HERE not in sys.path:
 import render_landscape  # noqa: E402
 import render_overlays  # noqa: E402
 import render_portrait  # noqa: E402
+import settings_panel  # noqa: E402
 from config import Config  # noqa: E402
 from engine import Schedule  # noqa: E402
 from fb_sink import Framebuffer, sink_for  # noqa: E402
@@ -67,6 +70,18 @@ def build_schedule(cfg, when):
 def theme_for(cfg):
     return THEMES.for_locale(int(cfg.prefs.get("theme", 0)),
                              cfg.prefs.get("locale", "english"))
+
+
+def open_keys():
+    """Keyboard for the panel's Space key, or None when there is none."""
+    try:
+        from keys import KeyReader
+        reader = KeyReader()
+        print("keyboard: %s" % (reader.describe() or "none attached"), flush=True)
+        return reader
+    except Exception as exc:            # no /dev/input, or no permission
+        print("keyboard unavailable: %s" % exc, flush=True)
+        return None
 
 
 def frame(cfg, when, size, layout):
@@ -117,6 +132,11 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="never write the panel")
     ap.add_argument("--config", help="path to config.json")
     ap.add_argument("--orientation", choices=["portrait", "landscape", "auto"])
+    ap.add_argument("--settings", action="store_true",
+                    help="render the on-panel settings screen instead of the timetable")
+    ap.add_argument("--keys", default="",
+                    help="with --settings: comma-separated keys to apply first")
+    ap.add_argument("--no-keys", action="store_true", help="ignore the keyboard")
     args = ap.parse_args()
 
     cfg = Config(args.config)
@@ -151,6 +171,22 @@ def main():
 
     sink = sink_for(args.out) if (args.out or args.dry_run) else sink_for(None)
 
+    if args.settings:
+        panel = settings_panel.SettingsPanel(
+            cfg, size, theme_for(cfg), cfg.prefs.get("locale", "english"))
+        for name in [item.strip() for item in args.keys.split(",") if item.strip()]:
+            panel.key(name)
+        image = panel.render(when)
+        if args.out:
+            sink.write_full(image, cfg.prefs.get("rotation", 0))
+            print("wrote %s (settings, %dx%d)" % (args.out, size[0], size[1]))
+        elif args.dry_run:
+            print("dry-run: settings screen (%dx%d)" % (size[0], size[1]))
+        else:
+            sink.write_full(image, cfg.prefs.get("rotation", 0))
+            print("settings frame written", flush=True)
+        return 0
+
     schedule, state, image = frame(cfg, when, size, layout)
     if args.out:
         sink.write_full(image, cfg.prefs.get("rotation", 0))
@@ -180,11 +216,54 @@ def main():
     last_signature = cfg.signature()
     sync_due = time.time() + 15
 
+    reader = None if args.no_keys else open_keys()
+    panel = None            # the settings screen, when Space opened it
+    panel_second = None
+
     while True:
-        time.sleep(TICK_SECONDS)
+        # Block on the keyboard instead of sleeping: a keypress can then be
+        # seen on the next frame, and the tick still lands every second.
+        pressed = reader.poll(TICK_SECONDS) if reader else (time.sleep(TICK_SECONDS) or [])
         try:
             cfg.reload_if_changed()
             when = now_dublin()
+
+            # Space opens the settings screen from the timetable. The key is
+            # consumed here, but anything else pressed in the same batch goes
+            # to the screen below, so "space, down, down" works when typed fast.
+            if panel is None and "space" in pressed:
+                panel = settings_panel.SettingsPanel(
+                    cfg, size, theme_for(cfg), cfg.prefs.get("locale", "english"))
+                panel_second = when.second
+                print("settings open (space on the panel)", flush=True)
+                if not args.dry_run:
+                    sink.write_full(panel.render(when),
+                                    cfg.prefs.get("rotation", 0))
+                pressed = [name for name in pressed if name != "space"]
+
+            if panel is not None:
+                # The settings screen owns the panel while it is open: no
+                # schedule ticking, no band writes.
+                dirty = False
+                for name in pressed:
+                    outcome = panel.key(name)
+                    if outcome == "close":
+                        panel = None
+                        last_key = None         # repaint the timetable in full
+                        break
+                    if outcome == "repaint":
+                        dirty = True
+                if panel is None:
+                    print("settings closed", flush=True)
+                    continue
+                if not args.dry_run and (dirty or when.second != panel_second):
+                    panel_second = when.second
+                    sink.write_full(panel.render(when),
+                                    cfg.prefs.get("rotation", 0))
+                elif args.dry_run and dirty:
+                    print("settings redraw (%d rows visible)"
+                          % panel.visible, flush=True)
+                continue
 
             if time.time() >= sync_due:
                 sync_due = time.time() + 60 * 60

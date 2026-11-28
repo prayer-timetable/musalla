@@ -4,7 +4,8 @@
 #   sudo ./install.sh
 #
 # After this the box boots straight into the prayer timetable: no desktop, no
-# browser, no X. Configure over SSH with `neo-admin` or on the LAN with
+# browser, no X. Press Space on a keyboard plugged into the Pi to change
+# settings on the screen itself, or use `neo-admin` over SSH / the LAN page at
 # http://<pi-ip>:8080/ .
 #
 # The paths can be overridden to rehearse the install into a sandbox:
@@ -116,6 +117,7 @@ Verify from the glass, not from the service:
     # scp it off and look at it
 
 Configure:
+    Space at the panel             # settings on the screen (keyboard attached)
     sudo neo-admin                 # SSH TUI
     neo-ctl status                 # quick check
     neo-ctl set orientation landscape
