@@ -75,15 +75,14 @@ def _next_block(draw, schedule, palette, settings):
     name_font = fit(draw, hero, font_for(schedule.locale, "black"), 92, 40, W - 2 * MARGIN)
     text(draw, (MARGIN, 368), hero, name_font, palette["fg"])
 
-    target = prayer.jamaah_time if (prayer.is_jamaah_on and
-                                    schedule.next_is_jamaah_pending()) else prayer.prayer_time
+    pending = prayer.is_jamaah_on and schedule.next_is_jamaah_pending()
+    target = prayer.jamaah_time if pending else prayer.prayer_time
     text(draw, (MARGIN, 470), target.strftime("%H:%M"),
          font("Lato-Black", 116), palette["fg"])
 
     detail = "%s %s" % (_title(prayer.name, schedule.locale),
-                        STRINGS.terms(schedule.locale)["iqamah"]
-                        if prayer.is_jamaah_on else
-                        STRINGS.terms(schedule.locale)["adhan"])
+                        STRINGS.terms(schedule.locale)["iqamah"] if pending
+                        else STRINGS.terms(schedule.locale)["adhan"])
     if tomorrow:
         detail += "   ·   %s %d %s" % (
             prayer.prayer_time.strftime("%a"), prayer.prayer_time.day,
@@ -96,13 +95,16 @@ def band_image(schedule, palette):
     from render_common import new_canvas
 
     image, draw = new_canvas((W, BAND_H), palette["bg"])
-    label = digital(schedule.count_down())
-    text(draw, (MARGIN, 4), label, font("Lato-Bold", 50), palette["accent"])
+    # "IN" matters: an unlabelled 12:08:32 next to a bare clock reads as a
+    # time, which had people expecting Dhuhr at 12:08 when the next prayer was
+    # tomorrow's Fajr.
+    label = "IN " + digital(schedule.count_down())
+    text(draw, (MARGIN, 6), label, font("Lato-Bold", 46), palette["accent"])
 
     clock = schedule.now.strftime("%H:%M:%S")
-    fnt = font("Lato-Regular", 34)
+    fnt = font("Lato-Regular", 32)
     width, _ = measure(draw, clock, fnt)
-    text(draw, (W - MARGIN - width, 16), clock, fnt, palette["muted"])
+    text(draw, (W - MARGIN - width, 18), clock, fnt, palette["muted"])
 
     # progress bar under the strip
     bar_y = BAND_H - 10

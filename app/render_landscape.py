@@ -85,14 +85,14 @@ def _left(draw, schedule, palette, settings):
     name_font = fit(draw, hero, font_for(schedule.locale, "black"), 76, 36, LEFT_RIGHT - MARGIN)
     text(draw, (MARGIN, 506), hero, name_font, palette["fg"])
 
-    target = prayer.jamaah_time if (prayer.is_jamaah_on and
-                                    schedule.next_is_jamaah_pending()) else prayer.prayer_time
+    pending = prayer.is_jamaah_on and schedule.next_is_jamaah_pending()
+    target = prayer.jamaah_time if pending else prayer.prayer_time
     text(draw, (MARGIN, 586), target.strftime("%H:%M"),
          font("Lato-Black", 96), palette["fg"])
 
     terms = STRINGS.terms(locale)
     detail = "%s %s" % (_title(prayer.name, schedule.locale),
-                        terms["iqamah"] if prayer.is_jamaah_on else terms["adhan"])
+                        terms["iqamah"] if pending else terms["adhan"])
     text(draw, (MARGIN, 830), detail, font(font_for(schedule.locale), 24), palette["muted"])
 
     today = terms["today"].capitalize() if not schedule.is_tomorrow else terms["tomorrow"].capitalize()
@@ -102,8 +102,8 @@ def _left(draw, schedule, palette, settings):
 
 def band_image(schedule, palette):
     image, draw = new_canvas((LEFT_RIGHT - MARGIN, BAND_H), palette["bg"])
-    label = digital(schedule.count_down())
-    text(draw, (0, 6), label, font("Lato-Bold", 52), palette["accent"])
+    label = "IN " + digital(schedule.count_down())
+    text(draw, (0, 6), label, font("Lato-Bold", 48), palette["accent"])
 
     bar_y = BAND_H - 12
     width = LEFT_RIGHT - MARGIN
