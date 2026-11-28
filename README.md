@@ -194,7 +194,7 @@ sudo usermod -aG input "$USER"      # then log out and back in
 ### `neo-admin` (SSH TUI)
 
 ```
-1 Prayer & Screen   2 City   3 Theme & Branding   4 Locale & System
+1 Prayer & Screen   2 City   3 Theme & Branding   4 Locale & System   5 Wi-Fi
 ↑↓ move   ←→ change   Enter edit/toggle   q quit
 ```
 
@@ -208,6 +208,41 @@ just `Jummuah`** (no number); two distinct times become `Jummuah 1` and
 `Jummuah 2`. If both flags are on at the same time they are one sitting, so the
 screen never shows two rows for the same minute. `tools/verify_jumuah.py`
 covers the four combinations and the in-progress overlay.
+
+### Wi-Fi (the panel, or `neo-admin` → `5`)
+
+The box does not assume a wired LAN. On the panel, **Space → Tab ×4** lands on
+**WI-FI**: the current connection with its address, a *Scan for networks* row,
+and the strongest networks the radio can hear, sorted by signal.
+
+```
+WI-FI
+Connection                     connected to Mosque · 192.168.8.42
+Scan for networks
+Mosque                                          87%  WPA2
+Cafe Guest                                      62%  open
+DIRECT-printer                                 41%  WPA2
+```
+
+`Up/Down` to pick one, `Enter` to join. A secured network asks for the password
+on the row (masked with `•`), `Enter` joins, `Esc` cancels; an open network
+joins straight away. Scanning and connecting both run in the background, so the
+clock keeps ticking and the screen stays responsive; the result replaces the
+notice at the foot of the screen, e.g. `· connected to Mosque (192.168.8.42)`.
+
+- **Backend:** NetworkManager via `nmcli` (Raspberry Pi OS Bookworm+ and
+  Omarchy). Images still on `wpa_supplicant` + `dhcpcd` fall back to `wpa_cli`,
+  which saves the network with `save_config`. With neither installed the section
+  says so instead of pretending there are no networks.
+- **Credentials** are handed to NetworkManager, which stores them in
+  `/etc/NetworkManager/system-connections/` (mode 600). They are not written to
+  `config.json` and never appear on the screen unmasked.
+- **The LAN page is the one thing that needs a network already** — if the Pi has
+  never joined one, the panel (or `neo-admin` over a cable) is how you get it on.
+
+`tools/verify_wifi.py` covers the parsing (escaped colons, duplicate BSSIDs,
+hidden SSIDs, `wpa_cli` signal mapping) and the whole flow — scan, pick, type a
+password, see the result — with no radio touched.
 
 ### LAN web admin (`http://<pi-ip>:8080/`)
 
@@ -400,6 +435,7 @@ app/
   config.py           config.json + online settings sync
   web_admin.py        LAN admin + /preview.png
   tui_admin.py        neo-admin (curses over SSH)
+  wifi.py             scan / join Wi-Fi (nmcli, wpa_cli fallback)
   settings_model.py   the fields themselves (TUI + panel share this)
   settings_panel.py   the same fields drawn on /dev/fb0 (Space)
   keys.py             evdev keyboard reader (no X, no tty)
@@ -410,6 +446,7 @@ assets/logo.png       default mark, replaceable
 systemd/              neo-display.service, wifi-unblock.service
 tools/                export_from_flutter, verify_parity, verify_themes, demo,
                       verify_jumuah, verify_day, verify_settings, verify_ticks,
-                      verify_i18n, fb_true, uinput_keys, measure_1hz, vm_test
+                      verify_i18n, verify_wifi, fb_true, uinput_keys,
+                      measure_1hz, vm_test
 install.sh            Pi installer
 ```

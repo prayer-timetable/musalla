@@ -20,6 +20,7 @@ covers 1080x1920 and 1920x1080, and the theme's own colours and contrast are
 reused (accent text must clear 4.5:1 exactly as in the timetable).
 """
 import render_common as rc
+import wifi
 from settings_model import SettingsModel
 from themes import THEMES, ScreenPalette
 
@@ -54,6 +55,10 @@ class SettingsPanel:
         # (and `--keys ...` applies them before the first frame).
         self.rows = self._visible_fields()
         self.visible = 1
+        # Scanning is started by the caller (`start_scan`) rather than here, so
+        # rendering the panel from a tool does not touch the radio.
+        self.scan_job = None
+        self.connect_job = None
 
     # ------------------------------------------------------------------ model
 
@@ -63,7 +68,8 @@ class SettingsPanel:
         self.rows = self._visible_fields()
 
     def field_at(self, tab, index):
-        return self.model.sections[tab][1][index]
+        fields = self.model.sections[tab][1]
+        return fields[max(0, min(index, len(fields) - 1))]
 
     def current(self):
         return self.field_at(*self.sel)
@@ -80,16 +86,44 @@ class SettingsPanel:
                 rows.append(("field", tab, index, field))
         return rows
 
-    def _fit(self, top, rule_y, row_h, gap):
-        """How many rows fit between the header and the footer rule."""
-        y, count = top, 0
-        for row in self.rows:
-            height_of = row_h + (gap if row[0] == "section" else 0)
-            if y + height_of > rule_y:
+    @staticmethod
+    def _end(start, heights, available):
+        """First row index that no longer fits from `start`."""
+        used, index = 0, start
+        while index < len(heights) and used + heights[index] <= available:
+            used += heights[index]
+            index += 1
+        return index
+
+    def _window(self, rule_y, top, row_h, gap):
+        """Rows to draw, keeping the selection visible *and* the tail on screen.
+
+        Section titles are taller than rows, so counting rows and multiplying
+        does not add up: the last page used to stop short and cut off the very
+        rows the Wi-Fi section had just added.
+        """
+        heights = [row_h + (gap if row[0] == "section" else 0) for row in self.rows]
+        available = rule_y - top
+        selected = self._sel_row()
+
+        start = self.scroll
+        if selected < start:
+            start = selected
+        end = self._end(start, heights, available)
+        while selected >= end and start <= selected:
+            start += 1
+            end = self._end(start, heights, available)
+
+        # If the window cannot reach the end of the list, pull it up — but never
+        # past the selection.
+        end = self._end(start, heights, available)
+        while end < len(self.rows) and start > 0 and start - 1 <= selected:
+            shorter = self._end(start - 1, heights, available)
+            if shorter <= end:
                 break
-            y += height_of
-            count += 1
-        return max(3, count)
+            start -= 1
+            end = shorter
+        return start, end
 
     def _sel_row(self):
         for position, row in enumerate(self.rows):
@@ -161,6 +195,12 @@ class SettingsPanel:
 
     def _activate(self):
         field = self.current()
+        if field.kind == "wifi":
+            if field.net is not None and field.net.secured:
+                self.editing = (field, "")  # password, masked
+            else:
+                self._connect(field, None)
+            return
         if field.kind == "text":
             self.editing = (field, "")      # first keystroke replaces
             return
@@ -169,6 +209,31 @@ class SettingsPanel:
             "%s saved" % field.label.strip() if field.kind != "action"
             else field.label.strip())
         self._after_change(field)
+
+    def start_scan(self):
+        """Scan in the background; the list appears when it lands."""
+        if not wifi.available():
+            return False
+        self.scan_job = wifi.Job(wifi.scan)
+        self.notice = "scanning for networks…"
+        return True
+
+    def _poll_jobs(self):
+        """Pick up a finished scan or connection. True if the rows changed."""
+        if self.scan_job is not None and self.scan_job.done:
+            found = self.scan_job.result or []
+            self.scan_job = None
+            self.rebuild()
+            self.notice = ("%d networks" % len(found) if found
+                           else (wifi.last_error() or "no networks found"))
+            return True
+        if self.connect_job is not None and self.connect_job.done:
+            result = self.connect_job.result
+            self.connect_job = None
+            self.rebuild()
+            self.notice = str(result or self.model.status or "done")
+            return True
+        return False
 
     def _after_change(self, field):
         """A theme / language change repaints the panel in the new colours."""
@@ -179,6 +244,11 @@ class SettingsPanel:
         self.theme = THEMES.for_locale(int(self.cfg.prefs.get("theme", 0)),
                                        self.cfg.prefs.get("locale", "english"))
         self.palette = ScreenPalette.from_theme(self.theme)
+
+    def _connect(self, field, password):
+        """Join in the background, so the screen keeps drawing while it tries."""
+        self.notice = "connecting to %s…" % field.label
+        self.connect_job = wifi.Job(field.set, password)
 
     # ------------------------------------------------------------------- keys
 
@@ -223,6 +293,9 @@ class SettingsPanel:
         if name in ("enter", "return"):
             self.editing = None
             value = buffer.strip()
+            if field.kind == "wifi":
+                self._connect(field, value or None)
+                return "repaint"
             if value:
                 field.set(value)
                 self.notice = self.model.status or "saved"
@@ -249,6 +322,8 @@ class SettingsPanel:
         if field.kind == "bool":
             return "ON" if field.get() else "OFF"
         if self.editing is not None and self.editing[0] is field:
+            if field.kind == "wifi":
+                return "\u2022" * len(self.editing[1])
             return self.editing[1]
         value = field.get()
         if value is None:
@@ -256,6 +331,7 @@ class SettingsPanel:
         return self.WORDS.get(str(value), str(value))
 
     def render(self, now=None):
+        self._poll_jobs()
         width, height = self.size
         k = _scale(self.size)
         palette = self.palette
@@ -279,20 +355,14 @@ class SettingsPanel:
         top = int(TOP * k)
         footer = int(FOOTER * k)
         rule_y = height - footer
-        self.visible = self._fit(top, rule_y, row_h, gap)
 
-        selected = self._sel_row()
-        if selected < self.scroll:
-            self.scroll = selected
-        elif selected >= self.scroll + self.visible:
-            self.scroll = selected - self.visible + 1
-        self.scroll = max(0, min(self.scroll, max(0, len(self.rows) - self.visible)))
+        start, end = self._window(rule_y, top, row_h, gap)
+        self.scroll = start
+        self.visible = max(1, end - start)
 
         y = top
-        for row in self.rows[self.scroll:]:
+        for row in self.rows[start:end]:
             height_of = row_h + (gap if row[0] == "section" else 0)
-            if y + height_of > rule_y:
-                break
             if row[0] == "section":
                 y += gap
                 rc.text(draw, (margin, y + int(4 * k)), row[1].upper(),

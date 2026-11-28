@@ -11,12 +11,13 @@ the Pi, see `settings_panel.py`); both read `settings_model.py`.
   ↓ ↑        move between fields
   ← →        change a choice / toggle / number
   Enter      toggle a yes/no, or edit a text field
-  1 2 3 4    jump to a tab, Tab next tab
+  1 2 3 4 5  jump to a tab, Tab next tab
   s          show the config path, q quit
 """
 import curses
 import sys
 
+import wifi
 from settings_model import SettingsModel, TABS
 
 
@@ -64,15 +65,22 @@ class Admin:
 
     def activate(self):
         field = self.model.current()
+        if field.kind == "wifi":
+            if field.net is not None and field.net.secured:
+                self.edit_text(field, secret=True)
+            else:
+                self.status = self.model.join_wifi(field.net)
+            return
         if field.kind == "text":
             self.edit_text(field)
         else:
             self.model.activate_field(field)
 
-    def edit_text(self, field):
+    def edit_text(self, field, secret=False):
         height, width = self.screen.getmaxyx()
-        value = str(field.get() or "")
-        curses.echo()
+        value = "" if secret else str(field.get() or "")
+        if not secret:
+            curses.echo()
         curses.curs_set(1)
         self.screen.move(height - 2, 0)
         self.screen.clrtoeol()
@@ -86,8 +94,11 @@ class Admin:
             curses.curs_set(0)
             self.screen.timeout(250)
         if typed:
-            field.set(typed.strip())
-            self.status = "saved"
+            if field.kind == "wifi":
+                self.status = self.model.join_wifi(field.net, typed.strip())
+            else:
+                field.set(typed.strip())
+                self.status = "saved"
 
     # ------------------------------------------------------------------- paint
 
@@ -134,7 +145,7 @@ class Admin:
             row += 1
 
         self.screen.addstr(height - 1, 1,
-                          ("↑↓ move  ←→ change  Enter edit  [1-4] tab  q quit   %s"
+                          ("↑↓ move  ←→ change  Enter edit  [1-5] tab  q quit   %s"
                            % self.status)[:max(0, width - 2)])
         self.screen.refresh()
 
@@ -142,7 +153,15 @@ class Admin:
         self.screen = screen
         curses.curs_set(0)
         screen.timeout(250)
+        # Scan once in the background; the Wi-Fi tab fills in when it lands.
+        self.scan_job = wifi.Job(wifi.scan) if wifi.available() else None
         while True:
+            if self.scan_job is not None and self.scan_job.done:
+                found = self.scan_job.result or []
+                self.scan_job = None
+                self.model.build()
+                self.status = ("%d networks" % len(found) if found
+                               else (wifi.last_error() or "no networks found"))
             self.clamp()
             self.draw()
             key = screen.getch()
@@ -161,7 +180,7 @@ class Admin:
             elif key == 9:
                 self.tab = (self.tab + 1) % len(TABS)
                 self.index = 0
-            elif ord("1") <= key <= ord("4"):
+            elif ord("1") <= key <= str(len(TABS)):
                 self.tab = key - ord("1")
                 self.index = 0
             elif key == ord("s"):

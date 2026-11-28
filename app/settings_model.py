@@ -16,6 +16,7 @@ on the panel at the next frame without copying anything.
 import os
 from datetime import datetime
 
+import wifi
 from config import PRESETS
 from engine import CITY_IDS, CITY_NAMES, Schedule
 from strings import STRINGS
@@ -23,7 +24,10 @@ from themes import THEMES
 
 PRAYERS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
 
-TABS = ["Prayer & Screen", "City", "Theme & Branding", "Locale & System"]
+TABS = ["Prayer & Screen", "City", "Theme & Branding", "Locale & System",
+        "Wi-Fi"]
+
+WIFI_ROWS = 8          # strongest networks listed on the screen
 
 
 class Field:
@@ -34,7 +38,8 @@ class Field:
     PNG, printing a path) so the on-panel screen can leave it out.
     """
 
-    def __init__(self, label, kind, get, set_, values=None, hint="", panel=True):
+    def __init__(self, label, kind, get, set_, values=None, hint="", panel=True,
+                 net=None):
         self.label = label
         self.kind = kind
         self.get = get
@@ -42,6 +47,7 @@ class Field:
         self.values = values or []
         self.hint = hint
         self.panel = panel
+        self.net = net          # wifi.Network, for kind == "wifi"
 
 
 class SettingsModel:
@@ -163,8 +169,58 @@ class SettingsModel:
                   panel=False),
         ]
 
-        self.sections = list(zip(TABS, [prayer_fields, city_fields,
-                                        theme_fields, system_fields]))
+        self.sections = list(zip(
+            TABS, [prayer_fields, city_fields, theme_fields, system_fields,
+                   self.wifi_fields()]))
+
+    # ------------------------------------------------------------------- wi-fi
+
+    def wifi_fields(self):
+        """The networks the radio can hear, strongest first.
+
+        Built from `wifi.networks()` (a cached scan), so a UI can rebuild this
+        cheaply; scanning and connecting happen off the render thread.
+        """
+        if not wifi.available():
+            return [Field("Networks", "action",
+                          lambda: "no NetworkManager or wpa_supplicant",
+                          lambda _value: None)]
+        fields = [
+            Field("Connection", "action", wifi.status, lambda _value: None),
+            Field("Scan for networks", "action", lambda: "", self.scan_wifi),
+        ]
+        # `scan()` already sorts; a cache filled by hand (tests, demos) may not.
+        found = sorted(wifi.networks(), key=lambda n: (not n.in_use, -n.signal))
+        for net in found[:WIFI_ROWS]:
+            fields.append(Field(
+                net.ssid, "wifi",
+                (lambda n=net: n.value_text()),
+                (lambda password, n=net: self.join_wifi(n, password)),
+                net=net))
+        if not found:
+            fields.append(Field("Networks", "action",
+                                lambda: wifi.last_error() or "none found yet",
+                                lambda _value: None))
+        return fields
+
+    def scan_wifi(self):
+        found = wifi.scan()
+        self.status = ("%d networks" % len(found) if found
+                       else (wifi.last_error() or "no networks found"))
+        self.build()
+        return self.status
+
+    def join_wifi(self, net, password=None):
+        self.status = wifi.connect(net.ssid, password)
+        self.build()
+        return self.status
+
+    def refresh_wifi(self, version):
+        """Rebuild when a scan landed elsewhere. Returns True if it did."""
+        if version == wifi.version():
+            return False
+        self.build()
+        return True
 
     # ----------------------------------------------------------------- actions
 

@@ -20,7 +20,7 @@ sys.path.insert(0, APP)
 import keys  # noqa: E402
 import settings_panel  # noqa: E402
 from config import Config  # noqa: E402
-from settings_model import SettingsModel  # noqa: E402
+from settings_model import TABS, SettingsModel  # noqa: E402
 from themes import THEMES  # noqa: E402
 
 PORTRAIT = (1080, 1920)
@@ -85,8 +85,9 @@ def main():
     # ------------------------------------------------------------ the fields
     cfg, folder = fresh_config()
     model = SettingsModel(cfg)
-    check("model: four sections", len(model.sections) == 4,
-          "got %d" % len(model.sections))
+    check("model: every section is there", len(model.sections) == len(TABS),
+          "%d sections: %s" % (len(model.sections),
+                               [title for title, _f in model.sections]))
     check("model: every section has fields",
           all(fields for _title, fields in model.sections))
 
@@ -149,6 +150,17 @@ def main():
         guard += 1
     check("panel: Down reaches every row", len(seen) == len(rows),
           "%d of %d" % (len(seen), len(rows)))
+
+    # The last row of the list must be reachable *and* visible: section titles
+    # are taller than rows, which is what used to cut the tail off the page.
+    panel.render()
+    for _ in range(len(rows)):
+        panel.key("down")
+    panel.render()
+    drawn = panel.rows[panel.scroll:]
+    check("panel: the last row of the list is on screen",
+          len(drawn) >= 1 and drawn[-1][0] in ("field", "section")
+          and panel.rows[-1] in drawn, "window ends at %r" % (drawn[-1][0],))
 
     panel_sel_before = panel.sel
     panel.key("up")

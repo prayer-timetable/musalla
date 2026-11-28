@@ -82,7 +82,16 @@ fi
 if [ "$NO_SYSTEMD" = "1" ]; then
   echo "== 5. systemd skipped (NO_SYSTEMD=1) =="
 else
-  echo "== 5. systemd =="
+  echo "== 4b. wi-fi =="
+if command -v nmcli >/dev/null; then
+  echo "  NetworkManager (nmcli) — join from the panel: Space → Tab ×4"
+elif command -v wpa_cli >/dev/null; then
+  echo "  wpa_cli — join from the panel: Space → Tab ×4"
+else
+  echo "  NOTE: no nmcli or wpa_cli; the Wi-Fi section will say so"
+fi
+
+echo "== 5. systemd =="
   install -m 644 "$SRC/systemd/neo-display.service" "$SYSTEMD/neo-display.service"
   sed -i "s#/usr/local/lib/prayer-times-neo/neo_display.py#$PREFIX/app/neo_display.py#" \
       "$SYSTEMD/neo-display.service"

@@ -251,6 +251,7 @@ def main():
             if panel is None and "space" in pressed:
                 panel = settings_panel.SettingsPanel(
                     cfg, size, theme_for(cfg), cfg.prefs.get("locale", "english"))
+                panel.start_scan()          # the Wi-Fi list fills in on its own
                 panel_second = when.second
                 print("settings open (space on the panel)", flush=True)
                 if not args.dry_run:
