@@ -184,3 +184,28 @@ def render(schedule, theme, settings):
 def render_band(schedule, theme):
     palette = _palette(theme)
     return band_image(schedule, palette), (MARGIN, BAND_Y)
+
+
+CLOCK_FONT = 132
+CLOCK_TOP_Y = 282
+CLOCK_PAD = 12
+
+
+def clock_rect(schedule):
+    """The big clock's box: seconds tick, so it needs its own repaint."""
+    _probe, draw = new_canvas((2, 2), (0, 0, 0))
+    width, height = measure(draw, schedule.now.strftime("%H:%M:%S"),
+                            font("Lato-Black", CLOCK_FONT))
+    return (MARGIN - CLOCK_PAD,
+            CLOCK_TOP_Y - CLOCK_PAD,
+            int(MARGIN + width + CLOCK_PAD),
+            int(CLOCK_TOP_Y + height + CLOCK_PAD))
+
+
+def render_clock(schedule, theme):
+    palette = _palette(theme)
+    x0, y0, x1, y1 = clock_rect(schedule)
+    image, draw = new_canvas((x1 - x0, y1 - y0), palette["bg"])
+    text(draw, (CLOCK_PAD, CLOCK_PAD), schedule.now.strftime("%H:%M:%S"),
+         font("Lato-Black", CLOCK_FONT), palette["fg"])
+    return image, (x0, y0, x1, y1)

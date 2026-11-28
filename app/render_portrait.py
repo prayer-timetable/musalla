@@ -192,3 +192,27 @@ def render(schedule, theme, settings):
 
 def render_band(schedule, theme):
     return band_image(schedule, _palette(theme)), (0, BAND_Y)
+
+
+CLOCK_FONT = 64
+CLOCK_CENTRE_Y = 196
+# The strip's box: the right end of the date row, clear of the accent rule at
+# y=252. Fixed rather than measured from the glyphs, because a "rm" anchor
+# centres on the em box — so centring the strip on the bbox height lands a few
+# pixels off and the clock visibly jumps when the frame repaints.
+CLOCK_BOX = (700, 140, W - MARGIN + 12, 250)
+
+
+def clock_rect(schedule):
+    """Where the header clock sits, so it can be repainted on its own."""
+    return CLOCK_BOX
+
+
+def render_clock(schedule, theme):
+    palette = _palette(theme)
+    x0, y0, x1, y1 = CLOCK_BOX
+    image, draw = new_canvas((x1 - x0, y1 - y0), palette["bg"])
+    text(draw, (x1 - x0 - 12, CLOCK_CENTRE_Y - y0),
+         schedule.now.strftime("%H:%M:%S"), font("Lato-Black", CLOCK_FONT),
+         palette["fg"], anchor="rm")
+    return image, CLOCK_BOX

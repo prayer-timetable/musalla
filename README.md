@@ -318,6 +318,11 @@ cheap and catch drift immediately.
   write shears the image.
 - `NEO_FB` points the sink at another device or a plain file (that is how the
   VM and the tests run).
+- Only the countdown band and the clock are rewritten each second
+  (`render_band` / `render_clock`); the whole frame is written when anything
+  else changes. `tools/verify_ticks.py` proves each strip is pixel-identical to
+  the frame region it claims — a stale clock and a band over the table both come
+  from getting that wrong.
 - Console blanking and the fbcon cursor are suppressed on every full write.
 - Power-save mode blanks the panel through `/sys/class/graphics/fb0/blank`.
 
@@ -369,7 +374,7 @@ fonts/                Lato, Noto Naskh Arabic, Noto Sans Bengali (OFL)
 assets/logo.png       default mark, replaceable
 systemd/              neo-display.service, wifi-unblock.service
 tools/                export_from_flutter, verify_parity, verify_themes, demo,
-                      verify_jumuah, verify_settings, vm_keys, fb_true,
-                      measure_1hz, vm_test
+                      verify_jumuah, verify_settings, verify_ticks, fb_true,
+                      uinput_keys, measure_1hz, vm_test
 install.sh            Pi installer
 ```

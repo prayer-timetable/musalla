@@ -103,10 +103,27 @@ def frame(cfg, when, size, layout):
     return schedule, "timetable", renderer.render(schedule, theme, cfg.prefs)
 
 
-def band_frame(cfg, when, layout):
+def tick_strips(cfg, when, layout):
+    """The parts that change every second: the countdown band and the clock.
+
+    The header clock has seconds, so leaving it out of the tick leaves it
+    showing the time of the last full repaint (a minute-old clock is worse than
+    no seconds at all).
+    """
     schedule = build_schedule(cfg, when)
+    theme = theme_for(cfg)
     renderer = render_landscape if layout == "landscape" else render_portrait
-    return schedule, renderer.render_band(schedule, theme_for(cfg))
+    strips = [renderer.render_band(schedule, theme)]
+    clock = getattr(renderer, "render_clock", None)
+    if clock is not None:
+        strips.append(clock(schedule, theme))
+    return schedule, strips
+
+
+def band_frame(cfg, when, layout):
+    """Back-compat: just the countdown strip (tools/measure_1hz.py)."""
+    schedule, strips = tick_strips(cfg, when, layout)
+    return schedule, strips[0]
 
 
 def redraw_key(schedule, state):
@@ -296,16 +313,18 @@ def main():
 
             if state == "timetable" and when.second != last_second and not args.dry_run:
                 last_second = when.second
-                band_schedule, (band, placement) = band_frame(cfg, when, layout)
-                # Renderers return where the strip belongs; the sink wants a rect.
-                if len(placement) == 2:
-                    band_x, band_y = placement
-                    band_rect = (band_x, band_y,
-                                 band_x + band.width, band_y + band.height)
-                else:
-                    band_rect = tuple(placement)
-                sink.write_band(band, band_rect, cfg.prefs.get("rotation", 0),
-                                logical_size=size)
+                _tick, strips = tick_strips(cfg, when, layout)
+                for strip, placement in strips:
+                    # Renderers return where the strip belongs; the sink wants
+                    # a rect.
+                    if len(placement) == 2:
+                        band_x, band_y = placement
+                        rect = (band_x, band_y,
+                                band_x + strip.width, band_y + strip.height)
+                    else:
+                        rect = tuple(placement)
+                    sink.write_band(strip, rect, cfg.prefs.get("rotation", 0),
+                                    logical_size=size)
         except KeyboardInterrupt:
             return 0
         except Exception:
