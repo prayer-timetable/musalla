@@ -120,8 +120,12 @@ def _table(draw, schedule, palette, terms):
     col_iqamah = W - MARGIN
 
     prayer_word, adhan_word, iqamah_word = column_words(schedule)
+    # ADHAN is centred over the times it labels. The times are right-aligned at
+    # col_adhan, so their centre is half a time-width to the left of that edge.
+    sample = rows[0].prayer_time.strftime("%H:%M")
+    adhan_centre = col_adhan - measure(draw, sample, font("Lato-Bold", 48))[0] / 2.0
     for label, x, anchor, shown in ((prayer_word, MARGIN, "la", True),
-                                    (adhan_word, col_adhan, "ra", True),
+                                    (adhan_word, adhan_centre, "ma", True),
                                     (iqamah_word, col_iqamah, "ra", jamaah_on)):
         if not shown:
             continue

@@ -130,8 +130,11 @@ def _right(draw, schedule, palette):
 
     top = 84
     prayer_word, adhan_word, iqamah_word = column_words(schedule)
+    # Same as portrait: ADHAN centred over its right-aligned times.
+    sample = rows[0].prayer_time.strftime("%H:%M")
+    adhan_centre = col_adhan - measure(draw, sample, font("Lato-Bold", 46))[0] / 2.0
     for label, x, anchor, shown in ((prayer_word, PANEL_X, "la", True),
-                                    (adhan_word, col_adhan, "ra", True),
+                                    (adhan_word, adhan_centre, "ma", True),
                                     (iqamah_word, col_iqamah, "ra", jamaah_on)):
         if not shown:
             continue
