@@ -80,20 +80,21 @@ def _left(draw, schedule, palette, settings):
     text(draw, (MARGIN, 476), "NEXT · TOMORROW" if tomorrow else "NEXT",
          font("Lato-Bold", 24), palette["accent"])
 
+    # The iqamah qualifier lives in the title ("Jummuah 1 Iqamah"); there is no
+    # separate caption line under the progress bar.
+    pending = prayer.is_jamaah_on and schedule.next_is_jamaah_pending()
     hero = _title(prayer.name, schedule.locale)
-    name_font = fit(draw, hero, font_for(schedule.locale, "black"), 76, 36, LEFT_RIGHT - MARGIN)
+    if pending:
+        hero += " " + _title(STRINGS.terms(locale)["iqamah"], schedule.locale)
+    name_font = fit(draw, hero, font_for(schedule.locale, "black"), 76, 30,
+                    LEFT_RIGHT - MARGIN)
     text(draw, (MARGIN, 506), hero, name_font, palette["fg"])
 
-    pending = prayer.is_jamaah_on and schedule.next_is_jamaah_pending()
     target = prayer.jamaah_time if pending else prayer.prayer_time
     text(draw, (MARGIN, 586), target.strftime("%H:%M"),
          font("Lato-Black", 96), palette["fg"])
 
     terms = STRINGS.terms(locale)
-    detail = "%s %s" % (_title(prayer.name, schedule.locale),
-                        terms["iqamah"] if pending else terms["adhan"])
-    text(draw, (MARGIN, 830), detail, font(font_for(schedule.locale), 24), palette["muted"])
-
     today = terms["today"].capitalize() if not schedule.is_tomorrow else terms["tomorrow"].capitalize()
     text(draw, (MARGIN, 1010), "%s @ %s" % (today, schedule.city_name.capitalize()),
          font(font_for(schedule.locale), 26), palette["muted"])

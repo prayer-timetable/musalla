@@ -76,23 +76,20 @@ def _next_block(draw, schedule, palette, settings):
     label = "NEXT · TOMORROW" if tomorrow else "NEXT"
     text(draw, (MARGIN, 336), label, font("Lato-Bold", 26), palette["accent"])
 
+    # While the iqamah is pending it belongs in the title, e.g.
+    # "Jummuah 1 Iqamah" — no separate qualifier line under the bar.
+    pending = prayer.is_jamaah_on and schedule.next_is_jamaah_pending()
     hero = _title(prayer.name, schedule.locale)
-    name_font = fit(draw, hero, font_for(schedule.locale, "black"), 76, 36, W - 2 * MARGIN)
+    if pending:
+        hero += " " + _title(STRINGS.terms(schedule.locale)["iqamah"],
+                             schedule.locale)
+    name_font = fit(draw, hero, font_for(schedule.locale, "black"), 76, 32,
+                    W - 2 * MARGIN)
     text(draw, (MARGIN, 366), hero, name_font, palette["fg"])
 
-    pending = prayer.is_jamaah_on and schedule.next_is_jamaah_pending()
     target = prayer.jamaah_time if pending else prayer.prayer_time
     text(draw, (MARGIN, 456), target.strftime("%H:%M"),
          font("Lato-Black", 96), palette["fg"])
-
-    detail = "%s %s" % (_title(prayer.name, schedule.locale),
-                        STRINGS.terms(schedule.locale)["iqamah"] if pending
-                        else STRINGS.terms(schedule.locale)["adhan"])
-    if tomorrow:
-        detail += "   ·   %s %d %s" % (
-            prayer.prayer_time.strftime("%a"), prayer.prayer_time.day,
-            prayer.prayer_time.strftime("%b"))
-    text(draw, (MARGIN, 722), detail, font(font_for(schedule.locale), 26), palette["muted"])
 
 
 def band_image(schedule, palette):
