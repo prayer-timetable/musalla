@@ -26,12 +26,32 @@ def _read(path, default=None, cast=int):
         return default
 
 
+def _read_size(path):
+    """`virtual_size` is one file holding "800,600" — not a directory.
+
+    Reading it as `<virtual_size>/0` fails, which used to leave the geometry at
+    the 1080x1920 default: harmless on the portrait panel it was written for,
+    but a stretched 8 MB write (and `OSError: [Errno 27] File too large`) on any
+    framebuffer of a different size.
+    """
+    try:
+        with open(path) as fh:
+            text = fh.read().strip()
+    except OSError:
+        return 0, 0
+    parts = [item for item in text.replace("x", ",").replace(" ", ",").split(",")
+             if item.strip()]
+    try:
+        return int(parts[0]), int(parts[1])
+    except (IndexError, ValueError):
+        return 0, 0
+
+
 class Framebuffer:
     def __init__(self, device=FB):
         self.device = device
         self.is_sysfs = device.startswith("/dev/fb")
-        self.width = _read(os.path.join(SYSFS, "virtual_size", "0"), 0)
-        self.height = _read(os.path.join(SYSFS, "virtual_size", "1"), 0)
+        self.width, self.height = _read_size(os.path.join(SYSFS, "virtual_size"))
         self.bpp = _read(os.path.join(SYSFS, "bits_per_pixel"), 32)
         self.stride = _read(os.path.join(SYSFS, "stride"), self.width * (self.bpp // 8))
 
@@ -130,6 +150,18 @@ class Framebuffer:
         logical_size = logical_size or image.size
         rotated = self.rotate(image, rotation)
         x0, y0, x1, y1 = self.transform_rect(rect, rotation, logical_size)
+
+        # A panel whose framebuffer is not the layout's canvas (a 1024x600 or
+        # 800x600 panel, or a TV the layout was scaled onto) needs the strip
+        # moved by the same factor as the full frame, or the 1 Hz band lands
+        # somewhere else on the glass.
+        rw, rh = ((logical_size[1], logical_size[0]) if int(rotation or 0) % 180
+                  else logical_size)
+        sx, sy = self.width / float(rw), self.height / float(rh)
+        if (sx, sy) != (1.0, 1.0):
+            x0, y0, x1, y1 = (int(round(x0 * sx)), int(round(y0 * sy)),
+                              int(round(x1 * sx)), int(round(y1 * sy)))
+
         x0, y0 = max(0, x0), max(0, y0)
         x1 = min(self.width, x1)
         y1 = min(self.height, y1)

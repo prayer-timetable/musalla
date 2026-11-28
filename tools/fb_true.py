@@ -31,8 +31,13 @@ def main():
     ap.add_argument("--out", default="/tmp/true_screen.png")
     args = ap.parse_args()
 
-    width = read(os.path.join(SYSFS, "virtual_size", "0"))
-    height = read(os.path.join(SYSFS, "virtual_size", "1"))
+    # `virtual_size` is a single file: "800,600".
+    try:
+        with open(os.path.join(SYSFS, "virtual_size")) as fh:
+            width, height = [int(part) for part in
+                             fh.read().strip().replace("x", ",").split(",")[:2]]
+    except (OSError, ValueError):
+        width = height = None
     stride = read(os.path.join(SYSFS, "stride"))
     bpp = read(os.path.join(SYSFS, "bits_per_pixel"), 32)
 
