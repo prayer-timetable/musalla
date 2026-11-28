@@ -22,7 +22,8 @@ USERNAME=${NEO_USER:-pi}
 PASSWORD=${NEO_PASSWORD:-prayer}
 HOSTNAME_=${NEO_HOSTNAME:-prayer}
 COUNTRY=${NEO_COUNTRY:-IE}
-SSH_KEY=${NEO_SSH_KEY:-$HOME/.ssh/id_ed25519.pub}
+# Password login is the shipped way in; a key is opt-in with --ssh-key.
+SSH_KEY=${NEO_SSH_KEY:-}
 SHRINK=${SHRINK:-0}
 
 say() { printf '\n== %s\n' "$*"; }
@@ -37,6 +38,7 @@ while [ $# -gt 0 ]; do
         --hostname) HOSTNAME_=$2; shift 2 ;;
         --country) COUNTRY=$2; shift 2 ;;
         --ssh-key) SSH_KEY=$2; shift 2 ;;
+        --no-ssh-key) SSH_KEY=""; shift ;;
         --shrink) SHRINK=1; shift ;;
         --work) WORK=$2; shift 2 ;;
         -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
@@ -100,16 +102,18 @@ trap cleanup EXIT
 # ------------------------------------------------------------------ base image
 if [ -z "$BASE" ]; then
     say "looking up the latest Raspberry Pi OS Lite (arm64)"
-    DIR=$(curl -fsSL "https://downloads.raspberrypi.com/raspios_lite_arm64/images/" |
+    DIR=$(curl -fsSL --retry 3 --retry-delay 2 \
+          "https://downloads.raspberrypi.com/raspios_lite_arm64/images/" |
           grep -oE 'href="[^"/]+/"' | sed 's/href="//; s|/"||' | sort | tail -1)
     [ -n "$DIR" ] || die "could not list the images"
-    FILE=$(curl -fsSL "https://downloads.raspberrypi.com/raspios_lite_arm64/images/$DIR/" |
+    FILE=$(curl -fsSL --retry 3 --retry-delay 2 \
+           "https://downloads.raspberrypi.com/raspios_lite_arm64/images/$DIR/" |
            grep -oE 'href="[^"]+\.img\.xz"' | sed 's/href="//; s/"//' | head -1)
     [ -n "$FILE" ] || die "could not find an .img.xz in $DIR"
     BASE=$WORK/$FILE
     if [ ! -f "$BASE" ]; then
         say "downloading $FILE"
-        curl -fL --progress-bar -o "$BASE.part" \
+        curl -fL --retry 3 --retry-delay 3 --progress-bar -o "$BASE.part" \
             "https://downloads.raspberrypi.com/raspios_lite_arm64/images/$DIR/$FILE"
         curl -fsSL "https://downloads.raspberrypi.com/raspios_lite_arm64/images/$DIR/$FILE.sha256" \
             -o "$BASE.sha256" || true
@@ -178,15 +182,26 @@ chroot "$ROOT" /bin/bash -c "
     echo '$USERNAME:$HASH' | chpasswd -e
     mkdir -p /home/$USERNAME/.ssh
 "
-if [ -n "$SSH_KEY" ] && [ -f "$SSH_KEY" ]; then
+if [ -n "$SSH_KEY" ]; then
+    [ -f "$SSH_KEY" ] || die "no such key: $SSH_KEY"
     install -m 600 "$SSH_KEY" "$ROOT/home/$USERNAME/.ssh/authorized_keys"
     UIDNUM=$(chroot "$ROOT" id -u "$USERNAME")
     GIDNUM=$(chroot "$ROOT" id -g "$USERNAME")
     chown -R "$UIDNUM:$GIDNUM" "$ROOT/home/$USERNAME/.ssh"
     echo "  ssh key installed for $USERNAME"
 else
-    echo "  no ssh key found; SSH will need the password"
+    rmdir "$ROOT/home/$USERNAME/.ssh" 2>/dev/null || true
+    echo "  no ssh key: SSH uses the password"
 fi
+
+# Say it explicitly rather than relying on the sshd default, which a later
+# drop-in could change: the box is administered with user/password on the LAN.
+install -d -m 755 "$ROOT/etc/ssh/sshd_config.d"
+cat > "$ROOT/etc/ssh/sshd_config.d/10-neo.conf" <<'EOF'
+# neo ships user/password for the LAN. Once you have your own key in
+# ~/.ssh/authorized_keys, set PasswordAuthentication to no.
+PasswordAuthentication yes
+EOF
 
 printf '%s\n' "$HOSTNAME_" > "$ROOT/etc/hostname"
 sed -i "s/^127.0.1.1.*/127.0.1.1\t$HOSTNAME_/" "$ROOT/etc/hosts"
@@ -279,7 +294,8 @@ want "$VROOT/etc/systemd/system/neo-wifi-provision.service"
 want "$VROOT/etc/systemd/system/multi-user.target.wants/neo-display.service"
 want "$VROOT/etc/prayer-times-neo/config.json"
 want "$VROOT/etc/NetworkManager/conf.d/99-neo.conf"
-want "$VROOT/home/$USERNAME/.ssh/authorized_keys"
+want "$VROOT/etc/ssh/sshd_config.d/10-neo.conf"
+[ -n "$SSH_KEY" ] && want "$VROOT/home/$USERNAME/.ssh/authorized_keys"
 grep -q "^$USERNAME:" "$VROOT/etc/passwd" || MISSING="$MISSING passwd:$USERNAME"
 [ "$(cat "$VROOT/etc/hostname")" = "$HOSTNAME_" ] || MISSING="$MISSING hostname"
 grep -q consoleblank=0 "$VBOOT/cmdline.txt" || MISSING="$MISSING consoleblank"

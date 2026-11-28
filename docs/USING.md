@@ -1,0 +1,109 @@
+# Using it
+
+The box shows the timetable and nothing else. Everything below is optional
+administration.
+
+## On the panel (a keyboard plugged into the Pi)
+
+**Press Space** and the settings appear on the glass, in the current theme.
+Space or Esc closes them.
+
+```
+Space / Esc   open and close
+Up / Down     move between rows
+Left / Right  change the value (toggle, cycle, ±1)
+Enter         toggle or apply; on a text row, edit it
+Tab           jump to the next section
+```
+
+Sections: **Prayer & Screen**, **City**, **Theme & Branding**,
+**Locale & System**, **Wi-Fi**. Changes are written to
+`/etc/prayer-times-neo/config.json` immediately — no save button, no restart.
+
+Editing a text row: the old value is replaced as you type, `Backspace` edits,
+`Enter` saves, `Esc` cancels.
+
+## On the network
+
+Once the Pi is on Wi-Fi or a cable:
+
+| | |
+|---|---|
+| `http://<pi-ip>:8080/` | the settings as a form |
+| `http://<pi-ip>:8080/preview.png` | what the panel is showing |
+| `http://<pi-ip>:8080/status` | the same as JSON |
+| `ssh pi@<pi-ip>` | shell (password set when the image was built) |
+
+> The LAN page has **no authentication**. It is meant for the masjid LAN. If the
+> box is reachable from a wider network, turn it off:
+> `neo-ctl set webAdmin false` (or `webAdmin: false` in the config).
+
+## Wi-Fi
+
+Three ways, all writing the same NetworkManager profile:
+
+1. **Panel** — Space, Tab ×4, pick the network, Enter, type the password.
+   The list is the 8 strongest signals; the connected one is at the top.
+2. **SSH** — `neo-admin`, tab `5`, same list.
+3. **Boot partition** — `neo-wifi.txt` (`ssid=` / `password=`) on the card,
+   joined on the next boot. For a box with no keyboard at all.
+
+The **Connection** row shows the address it got. If the box has no radio it says
+`no Wi-Fi device on this machine`; if the tooling is missing it says what to
+install. Never an empty list pretending there are no networks.
+
+## `neo-admin` (SSH)
+
+```
+1 Prayer & Screen   2 City   3 Theme & Branding   4 Locale & System   5 Wi-Fi
+↑↓ move   ←→ change   Enter edit/toggle   q quit
+```
+
+Same fields as the panel, in a terminal — useful over SSH.
+
+## `neo-ctl` (scripts)
+
+```bash
+neo-ctl status
+neo-ctl set orientation landscape rotation 90
+neo-ctl set city cork theme 3 locale bosnian
+neo-ctl jamaah fajr on fixed 6 30
+neo-ctl preset icci --online
+neo-ctl sync --force
+neo-ctl render --at 2026-11-27T12:50 --out /tmp/frame.png
+```
+
+## The service
+
+```bash
+systemctl status neo-display
+journalctl -u neo-display -f
+sudo systemctl restart neo-display
+```
+
+It restarts itself if it ever dies, and starts at boot. Config lives outside the
+unit, so edits take effect without a restart.
+
+## Updating
+
+```bash
+cd ~/neo && git pull && sudo ./install.sh
+```
+
+Or rebuild the image with [BUILDING.md](BUILDING.md) and reflash. There is no
+over-the-air updater.
+
+## When something looks wrong
+
+| Symptom | First thing to try |
+|---|---|
+| Black screen | `sudo journalctl -u neo-display -n 50`; `sudo neo-fb-capture` and look at the PNG |
+| Wrong desk/theme/language | `neo-ctl status` shows what it thinks it should be |
+| Panel ignores the keyboard | `journalctl -u neo-display | grep keyboard` — it logs the device it found, or `none attached` |
+| Wi-Fi will not join | panel → Wi-Fi → *Scan for networks*; `nmcli device wifi list` over SSH |
+| Screen blank after a while | `omarchy`? no — this is not a desktop: check `/sys/class/graphics/fb0/blank` is `0`, and that power-save is off in the settings |
+| Clock stops ticking | `systemctl status neo-display`; the 1 Hz tick is the service |
+
+`neo-fb-capture` reads the framebuffer with its real stride and rotation, so the
+PNG is exactly what the panel shows — the fastest way to see a screen you cannot
+stand in front of.

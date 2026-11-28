@@ -50,9 +50,10 @@ DEFAULT_SETTINGS = {
     "fetchedTime": "2024-01-01T00:00:00",
 }
 
+# Presets are only a convenience for the "Server URL" field: whatever publishes
+# a `PrayerSettings` JSON (see README → Data). Add your masjid's endpoint here.
 PRESETS = [
     {"name": "Local", "url": "http://127.0.0.1/"},
-    {"name": "Lucan", "url": "http://127.0.0.1/"},
     {"name": "ICCI", "url": "https://islamireland.ie/api/app/"},
     {"name": "IFI", "url": "https://islamicfoundation.ie/api/settings/"},
 ]

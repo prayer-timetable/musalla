@@ -42,7 +42,32 @@ OK: 10752 times identical across 896 cases
 
 Re-run it after any change to `app/engine.py`.
 
-## Install on a Pi
+## Getting started
+
+Three ways in, all documented as they are used:
+
+| I want to… | Read |
+|---|---|
+| **burn a card and go** | [docs/BURNING.md](docs/BURNING.md) — Imager or `dd`, first boot, Wi-Fi before boot |
+| **build my own image** (own user, password, hostname, country) | [docs/BUILDING.md](docs/BUILDING.md) |
+| **install onto a Pi that already runs Raspberry Pi OS** | below |
+
+### The short version
+
+```bash
+# build a card image on a Linux box (root: it mounts a disk image)
+sudo ./tools/build_image.sh             # -> resources/neo-image/neo-pi.img.zip
+
+# or flash the zip straight away
+unzip -p neo-pi.img.zip | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+First boot takes 2–3 minutes (the filesystem is expanded), then the timetable
+appears; `pi` / `prayer` over SSH, change it with `passwd`. With no keyboard,
+put `neo-wifi.txt` (`ssid=` / `password=`) on the card's boot partition before
+the first boot and it joins by itself.
+
+### Install on an existing Pi
 
 ```bash
 scp -r neo pi@<host>:~/
@@ -70,60 +95,10 @@ sudo neo-fb-capture                 # stride- and rotation-aware -> /tmp/true_sc
 scp pi@<host>:/tmp/true_screen.png .
 ```
 
-## Build a ready-to-burn SD card
+### Then
 
-`tools/build_image.sh` takes the official Raspberry Pi OS Lite (arm64) image and
-returns one with neo installed, enabled and configured for a wall, so a fresh
-card needs no SSH session and no `install.sh`:
-
-```bash
-sudo ./tools/build_image.sh                 # latest Raspberry Pi OS Lite arm64
-sudo ./tools/build_image.sh --base 2026-10-06-raspios-trixie-arm64-lite.img.xz
-sudo ./tools/build_image.sh --password 'something else' --country IE
-```
-
-It needs root (it mounts a disk image) and, on an x86_64 host, `qemu-user-static`
-with binfmt registered. On arm64 — or inside an arm64 VM — the chroot is native
-and much faster. `--shrink` trims the root filesystem; without it you get the
-same size as the official image (~4.5 GB, room for a card of 8 GB or more).
-
-What it changes on top of `install.sh`:
-
-| | |
-|---|---|
-| display | `neo-display.service` enabled, getty/display-manager disabled, `multi-user.target` |
-| user | `pi` with the password you pass (default `prayer`) — **change it** |
-| SSH | enabled, with your `~/.ssh/id_ed25519.pub` in `authorized_keys` |
-| hostname | `prayer` (override with `--hostname`) |
-| Wi-Fi | regulatory domain set, power saving off, `wifi-powersave = 2` |
-| console | `consoleblank=0`, `disable_splash=1`, `boot_delay=0` |
-| first boot | fresh `machine-id` and SSH host keys |
-
-The result is a `.zip` for **Raspberry Pi Imager → Use custom** (or
-`xz -dc neo-pi.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync`)
-plus a `.sha256`.
-
-The build ends by mounting its own output read-only and checking that the app,
-the fonts, the config, the user, the SSH key, the units and the boot-partition
-tweaks are actually in it — and refuses to compress if the image is still
-mounted. A bad card fails the build here rather than in a masjid.
-
-### Wi-Fi before the first boot (no keyboard needed)
-
-The panel can join a network with a keyboard (Space → Tab ×4), but a masjid
-install may be a screen and a card only. Copy `neo-wifi.txt.example` to
-`neo-wifi.txt` on the boot partition and fill it in — the first boot joins it:
-
-```
-ssid=MasjidGuest
-password=secret
-```
-
-`neo-wifi-provision.service` reads it, joins, and renames the file to
-`neo-wifi.txt.done`; if the join fails the display still comes up offline (the
-timetable is bundled) and you can fix it from the panel or `neo-admin` later.
-The same file works on a box installed with `install.sh` — it is not an
-image-only mechanism.
+[USING.md](docs/USING.md) covers the panel (Space), the LAN page, `neo-admin`,
+`neo-ctl`, Wi-Fi and updates.
 
 ## Layouts
 
@@ -544,4 +519,16 @@ tools/                build_image.sh, neo-wifi-provision.sh, export_from_flutter
                       verify_wifi, fb_true, uinput_keys, measure_1hz,
                       vm_smoke.sh, vm_test.sh
 install.sh            Pi installer
+docs/                 BURNING.md, BUILDING.md, USING.md
+LICENSE               MIT
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE). Use it, change it, ship it; keep the copyright
+notice with substantial copies.
+
+The timetable maths is a port of the `prayer_timetable` Dart package, and the
+translations come from `prayer-times-ireland`; both are MIT too. The bundled
+fonts (Lato, Noto Naskh Arabic, Noto Sans Bengali) are under the SIL Open Font
+License, in `app/fonts/OFL.txt`.

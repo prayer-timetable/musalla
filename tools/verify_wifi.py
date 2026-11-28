@@ -26,7 +26,7 @@ NMCLI_LIST = """\
  :Mosque-5G:100:WPA3
  :Cafe\\:Guest:90:WPA2
  :Cafe\\:Guest:74:WPA2
- :Cafe Guest:62:
+ :Cafe open:62:
  :DIRECT-printer:85:WPA2
  ::42:WPA2
 """
@@ -99,7 +99,7 @@ def main():
         check("the connected network comes first", found[0].ssid == "Mosque-Guest",
               found[0].ssid)
         check("an open network is not secured",
-              not by_ssid["Cafe Guest"].secured)
+              not by_ssid["Cafe open"].secured)
         check("WPA2 is secured", by_ssid["DIRECT-printer"].secured)
         check("the row text says signal and security",
               by_ssid["DIRECT-printer"].value_text() == "85%  WPA2",
@@ -151,7 +151,7 @@ def main():
         cfg = Config("/tmp/opencode/verify-wifi-config.json")
         cfg.prefs["city"] = "dublin"
         wifi._bump([wifi.Network("Mosque-Guest", 100, "WPA3", True),
-                    wifi.Network("Cafe Guest", 62, ""),
+                    wifi.Network("Cafe open", 62, ""),
                     wifi.Network("Mosque", 48, "WPA2")])
         model = SettingsModel(cfg)
         titles = [title for title, _fields in model.sections]
