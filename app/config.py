@@ -59,6 +59,19 @@ PRESETS = [
 
 
 def _pick_path():
+    """Prefer the installed system config, then a per-user one.
+
+    Ordering matters: `neo-display` runs as root and therefore reads
+    /etc/prayer-times-neo/config.json, so a plain user's `neo-ctl` must not
+    silently create a second config under $HOME and edit that instead.
+    """
+    env = os.environ.get("NEO_CONFIG")
+    if env:
+        return env
+    if os.path.exists(ETC_PATH):
+        return ETC_PATH
+    if os.path.exists(USER_PATH):
+        return USER_PATH
     for candidate in (ETC_PATH, USER_PATH):
         folder = os.path.dirname(candidate)
         try:
@@ -180,7 +193,12 @@ class Config:
             payload = json.dumps(self.data, indent=2, sort_keys=False)
         folder = os.path.dirname(self.path)
         os.makedirs(folder, exist_ok=True)
-        handle, temp = tempfile.mkstemp(dir=folder, prefix=".config-", suffix=".json")
+        try:
+            handle, temp = tempfile.mkstemp(dir=folder, prefix=".config-", suffix=".json")
+        except PermissionError:
+            raise SystemExit(
+                "%s is not writable by %s; run with sudo (or set NEO_CONFIG)"
+                % (self.path, os.environ.get("USER", "this user")))
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as fh:
                 fh.write(payload)

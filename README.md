@@ -176,6 +176,28 @@ python3 tools/measure_1hz.py --seconds 60
 Arch/Omarchy: `sudo pacman -S python-pillow tzdata` (Pillow from the distro is
 built with raqm; a source build needs `libraqm`).
 
+## Test in a VM
+
+`tools/vm_smoke.sh` boots a Debian 13 arm64 cloud image headless, installs neo
+with `install.sh`, and then proves the display is alive:
+
+```bash
+# Arch: sudo pacman -S qemu-system-aarch64 edk2-aarch64 qemu-img
+# optional, for a real /dev/fb0 in the guest:
+#   sudo pacman -S qemu-hw-display-virtio-gpu
+./tools/vm_smoke.sh --keep
+```
+
+It checks that the image boots with systemd, the unit installs and starts, the
+sink changes every second (the 1 Hz band), the frame is not blank, the 1 Hz
+strip has content, `neo-ctl status` reports a schedule, `:8080/status` and
+`/preview.png` answer, and the journal is free of tracebacks. The frame it pulls
+back lands in the work dir as `panel.png`.
+
+Without the virtio-gpu package QEMU has no display device in this build, so the
+script points `NEO_FB` at a file for the service and exercises the same sink
+code; `/dev/fb0` itself is then only covered by the real Pi.
+
 ## Data and where it comes from
 
 `data/` is generated from the Flutter app so the two can never drift:

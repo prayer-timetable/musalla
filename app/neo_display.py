@@ -75,7 +75,9 @@ def frame(cfg, when, size, layout):
 
     if schedule.power_save(cfg.prefs):
         return schedule, "power", render_overlays.render_power_save(size, schedule)
-    if schedule.overlay is not None:
+    # The app only shows the dark in-progress screen when the setting is on
+    # (`showPrayerDark = overlayOn && countdown == null && showMobileMessage`).
+    if schedule.overlay is not None and cfg.prefs.get("showMobileMessage", True):
         return schedule, "in-progress", render_overlays.render_in_progress(
             size, schedule, theme, cfg.prefs, schedule.overlay)
     if schedule.countdown is not None:
@@ -191,11 +193,13 @@ def main():
                     print("online sync: %s" % result, flush=True)
 
             if cfg.signature() != last_signature:
+                # Theme, city, names, language, jamaah, rotation: anything in
+                # config.json can change the picture, so repaint unconditionally
+                # rather than waiting for the schedule key to move.
                 last_signature = cfg.signature()
                 new_layout, new_size = layout_for(cfg)
-                if (new_layout, new_size) != (layout, size):
-                    layout, size = new_layout, new_size
-                    last_key = None
+                layout, size = new_layout, new_size
+                last_key = None
 
             schedule, state, image = frame(cfg, when, size, layout)
             key = redraw_key(schedule, state)
@@ -213,8 +217,15 @@ def main():
 
             if state == "timetable" and when.second != last_second and not args.dry_run:
                 last_second = when.second
-                band_schedule, (band, rect) = band_frame(cfg, when, layout)
-                sink.write_band(band, rect, cfg.prefs.get("rotation", 0),
+                band_schedule, (band, placement) = band_frame(cfg, when, layout)
+                # Renderers return where the strip belongs; the sink wants a rect.
+                if len(placement) == 2:
+                    band_x, band_y = placement
+                    band_rect = (band_x, band_y,
+                                 band_x + band.width, band_y + band.height)
+                else:
+                    band_rect = tuple(placement)
+                sink.write_band(band, band_rect, cfg.prefs.get("rotation", 0),
                                 logical_size=size)
         except KeyboardInterrupt:
             return 0

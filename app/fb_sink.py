@@ -96,7 +96,14 @@ class Framebuffer:
         return (min(xs), min(ys), max(xs), max(ys))
 
     def _write_at(self, data, offset):
-        mode = "r+b" if os.path.exists(self.device) else "wb"
+        exists = os.path.exists(self.device)
+        if not exists and self.device.startswith("/dev/"):
+            # Never invent a device node: a missing /dev/fb0 means the kernel
+            # has no fbdev emulation, and creating a regular file there hides
+            # the failure (and fills /dev with 8 MB of pixels).
+            raise FileNotFoundError(
+                "%s does not exist; enable fbdev or set NEO_FB to a file" % self.device)
+        mode = "r+b" if exists else "wb"
         with open(self.device, mode) as fh:
             if offset:
                 fh.seek(offset)
@@ -112,21 +119,32 @@ class Framebuffer:
         self._unblank()
 
     def write_band(self, image, rect, rotation=0, logical_size=None):
-        """Write one rectangle, e.g. the 1 Hz countdown/clock strip."""
+        """Write one rectangle, e.g. the 1 Hz countdown/clock strip.
+
+        `image` is the strip itself and `rect` is where it belongs on the
+        logical screen; the strip is rotated with the frame and its rows are
+        written at the transformed origin. (Cropping the strip with screen
+        coordinates returns an empty image, which is how the band once came
+        out black.)
+        """
         logical_size = logical_size or image.size
         rotated = self.rotate(image, rotation)
         x0, y0, x1, y1 = self.transform_rect(rect, rotation, logical_size)
         x0, y0 = max(0, x0), max(0, y0)
         x1 = min(self.width, x1)
         y1 = min(self.height, y1)
-        if x1 <= x0 or y1 <= y0:
+        width = x1 - x0
+        height = y1 - y0
+        if width <= 0 or height <= 0:
             return
-        crop = rotated.crop((x0, y0, x1, y1))
-        payload = self.encode_region(crop, x1 - x0)
-        for row in range(y1 - y0):
+        if rotated.size != (width, height):
+            rotated = rotated.resize((width, height))
+
+        payload = self.encode_region(rotated, width)
+        row_bytes = width * self.bytes_per_pixel
+        for row in range(height):
             offset = (y0 + row) * self.stride + x0 * self.bytes_per_pixel
-            self._write_at(payload[row * (x1 - x0) * self.bytes_per_pixel:
-                                   (row + 1) * (x1 - x0) * self.bytes_per_pixel], offset)
+            self._write_at(payload[row * row_bytes:(row + 1) * row_bytes], offset)
 
     def encode_region(self, image, width):
         if self.bpp == 16:

@@ -180,8 +180,11 @@ def cmd_render(cfg, when, out):
                               else "%Y-%m-%d %H:%M:%S")
             if when else neo_display.now_dublin())
     _, state, image = neo_display.frame(cfg, pose, size, layout)
+    from fb_sink import Framebuffer
+    image = Framebuffer.rotate(image, cfg.prefs.get("rotation", 0))
     image.convert("RGB").save(out)
-    print("wrote %s (%s, %s, %dx%d)" % (out, state, layout, size[0], size[1]))
+    print("wrote %s (%s, %s, rotation %s)"
+          % (out, state, layout, cfg.prefs.get("rotation", 0)))
     return 0
 
 
