@@ -37,9 +37,6 @@ def _palette(theme):
         "panel_fg": p.panel_fg,
         "panel_muted": p.panel_muted,
         "panel_rule": p.panel_rule,
-        "highlight_bg": p.highlight_bg,
-        "highlight_fg": p.highlight_fg,
-        "highlight_muted": p.highlight_muted,
     }
 
 
@@ -141,16 +138,15 @@ def _right(draw, schedule, palette):
     bottom = H - 70
     row_h = int((bottom - first) / max(1, len(rows)))
 
+    next_row = schedule.next_index if not schedule.is_tomorrow else -1
+    header_rule = top + 40
+
     for index, prayer in enumerate(rows):
         row_top = first + index * row_h
         row_bottom = row_top + row_h - 8
         centre = (row_top + row_bottom) / 2.0
-        is_next = index == schedule.next_index and not schedule.is_tomorrow
-        colour = palette["highlight_fg"] if is_next else palette["panel_fg"]
-        if is_next:
-            # Same treatment as portrait: a flat band between the rules.
-            draw.rectangle([PANEL_X, row_top, PANEL_R, row_bottom],
-                           fill=palette["highlight_bg"])
+        is_next = index == next_row
+        colour = palette["accent"] if is_next else palette["panel_fg"]
 
         row_name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
         text(draw, (PANEL_X, centre), row_name,
@@ -162,12 +158,18 @@ def _right(draw, schedule, palette):
         if jamaah_on:
             value = prayer.jamaah_time.strftime("%H:%M") if prayer.is_jamaah_on else "--"
             text(draw, (col_iqamah, centre), value, font("Lato-Regular", 46),
-                 colour if prayer.is_jamaah_on else
-                 (palette["highlight_muted"] if is_next else palette["panel_muted"]),
+                 colour if prayer.is_jamaah_on else palette["panel_muted"],
                  anchor="rm")
 
-        if index < len(rows) - 1:
+        if index < len(rows) - 1 and index not in (next_row - 1, next_row):
             rule(draw, PANEL_X, row_bottom + 2, PANEL_R, palette["panel_rule"], 2)
+
+    if next_row >= 0:
+        top_y = header_rule if next_row == 0 else \
+            first + (next_row - 1) * row_h + row_h - 8 + 2
+        bottom_y = first + next_row * row_h + row_h - 8 + 2
+        rule(draw, PANEL_X, top_y, PANEL_R, palette["accent"], 2)
+        rule(draw, PANEL_X, bottom_y, PANEL_R, palette["accent"], 2)
 
 
 def render(schedule, theme, settings):

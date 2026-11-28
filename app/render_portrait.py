@@ -25,9 +25,6 @@ def _palette(theme):
         "muted": p.muted,
         "accent": p.accent_text,
         "accent_bar": p.accent_bar,
-        "highlight_bg": p.highlight_bg,
-        "highlight_fg": p.highlight_fg,
-        "highlight_muted": p.highlight_muted,
         "rule": p.rule,
     }
 
@@ -135,17 +132,15 @@ def _table(draw, schedule, palette, terms):
     row_h = min(140, int((bottom - first) / max(1, len(rows))))
     gap = 10                                     # space for the divider
 
+    next_row = schedule.next_index if not schedule.is_tomorrow else -1
+    header_rule = top + 42
+
     for index, prayer in enumerate(rows):
         row_top = first + index * row_h
         row_bottom = row_top + row_h - gap
         centre = (row_top + row_bottom) / 2.0     # text is anchored to the middle
-        is_next = index == schedule.next_index and not schedule.is_tomorrow
-        colour = palette["highlight_fg"] if is_next else palette["fg"]
-        if is_next:
-            # Plain band between the row rules: no border, no rounding, no
-            # accent stripe — the tint alone marks the next prayer.
-            draw.rectangle([MARGIN, row_top, W - MARGIN, row_bottom],
-                           fill=palette["highlight_bg"])
+        is_next = index == next_row
+        colour = palette["accent"] if is_next else palette["fg"]
 
         name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
         text(draw, (MARGIN, centre), name, font(font_for(schedule.locale), 48),
@@ -157,12 +152,19 @@ def _table(draw, schedule, palette, terms):
         if jamaah_on:
             value = prayer.jamaah_time.strftime("%H:%M") if prayer.is_jamaah_on else "--"
             text(draw, (col_iqamah, centre), value, font("Lato-Regular", 48),
-                 colour if prayer.is_jamaah_on else
-                 (palette["highlight_muted"] if is_next else palette["muted"]),
-                 anchor="rm")
+                 colour if prayer.is_jamaah_on else palette["muted"], anchor="rm")
 
-        if index < len(rows) - 1:
+        # The next row's own rules are drawn in the accent colour below, so the
+        # ordinary divider is skipped on both of its edges.
+        if index < len(rows) - 1 and index not in (next_row - 1, next_row):
             rule(draw, MARGIN, row_bottom + 2, W - MARGIN, palette["rule"], 2)
+
+    if next_row >= 0:
+        top_y = header_rule if next_row == 0 else \
+            first + (next_row - 1) * row_h + row_h - gap + 2
+        bottom_y = first + next_row * row_h + row_h - gap + 2
+        rule(draw, MARGIN, top_y, W - MARGIN, palette["accent"], 2)
+        rule(draw, MARGIN, bottom_y, W - MARGIN, palette["accent"], 2)
 
 
 def _footer(draw, schedule, palette):

@@ -27,7 +27,6 @@ import themes  # noqa: E402
 MIN_TEXT = 7.0          # WCAG AAA for body text
 MIN_MUTED = 4.5         # AA for secondary labels
 MIN_ACCENT = 4.5
-MIN_HIGHLIGHT = 5.0
 MIN_PANEL_SEPARATION = 1.25
 MAX_BACKGROUND_LUMINANCE = 0.80
 
@@ -50,8 +49,6 @@ def audit():
             ("muted/panel", themes.contrast(p.panel_muted, p.panel), MIN_MUTED),
             ("accent/bg", themes.contrast(p.accent_text, p.bg), MIN_ACCENT),
             ("accent/panel", themes.contrast(p.accent_text, p.panel), MIN_ACCENT),
-            ("highlight", themes.contrast(p.highlight_fg, p.highlight_bg), MIN_HIGHLIGHT),
-            ("highlight muted", themes.contrast(p.highlight_muted, p.highlight_bg), MIN_MUTED),
             ("panel separation", themes.contrast(p.panel, p.bg), MIN_PANEL_SEPARATION),
         ]
 
@@ -63,7 +60,6 @@ def audit():
             "panel": themes.rgb_to_hex(p.panel),
             "fg": themes.rgb_to_hex(p.fg),
             "accent": themes.rgb_to_hex(p.accent_text),
-            "highlight": themes.rgb_to_hex(p.highlight_bg),
             "checks": {label: round(value, 2) for label, value, _ in checks},
         }
         rows.append(row)
@@ -95,10 +91,10 @@ def main():
           % ("#", "theme", "mode", "canvas", "panel", "contrast (text/muted/accent/highlight)"))
     for row in rows:
         c = row["checks"]
-        print("%-3d %-9s %-4s %-9s %-9s fg %.1f | muted %.1f | accent %.1f | row %.1f"
+        print("%-3d %-9s %-4s %-9s %-9s fg %.1f | muted %.1f | accent %.1f | sep %.2f"
               % (row["index"], row["theme"], "dark" if row["dark"] else "light",
                  row["bg"], row["panel"], c["fg/bg"], c["muted/bg"],
-                 c["accent/bg"], c["highlight"]))
+                 c["accent/bg"], c["panel separation"]))
 
     if problems:
         print("\nFAIL (%d)" % len(problems))
