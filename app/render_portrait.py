@@ -166,11 +166,20 @@ def _table(draw, schedule, palette, terms):
         rule(draw, MARGIN, top_y, W - MARGIN, palette["accent"], 2)
         rule(draw, MARGIN, bottom_y, W - MARGIN, palette["accent"], 2)
 
+    # Close the table under the last row, like every divider above it (the last
+    # row used to be left hanging open).
+    if next_row != len(rows) - 1:
+        rule(draw, MARGIN, first + (len(rows) - 1) * row_h + row_h - gap + 2,
+             W - MARGIN, palette["rule"], 2)
+
 
 def _footer(draw, schedule, palette):
-    rule(draw, MARGIN, 1812, W - MARGIN, palette["rule"], 2)
+    # No rule of its own: the table now closes itself under the last row, and a
+    # second line 24 px lower read as a mistake.
     terms = STRINGS.terms(schedule.locale)
-    today = terms["today"].capitalize() if not schedule.is_tomorrow else terms["tomorrow"].capitalize()
+    # The footer names the day the table shows; that is the current day until
+    # midnight, whatever the NEXT block is counting to.
+    today = terms["today"].capitalize()
     text(draw, (MARGIN, 1830), "%s @ %s" % (today, schedule.city_name.capitalize()),
          font(font_for(schedule.locale), 26), palette["muted"])
     right = "Prayer Times Ireland"

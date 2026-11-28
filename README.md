@@ -22,6 +22,12 @@ same 13 themes, same multilingual overlays. Only the rendering stack changed.
 | Input | mouse/keyboard | SSH (TUI), LAN web page, `neo-ctl` |
 | Timetable | `prayer_timetable` Dart | ported 1:1, verified against Dart |
 
+**One deliberate departure:** after the last prayer the app replaces the whole
+table with tomorrow's times. neo keeps **today's rows until midnight** and moves
+only the NEXT block on, labelled `TOMORROW` — a hall screen should not swap every
+row the moment Isha passes. Everything else (times, names, Jumu'ah, overlays)
+matches. `tools/verify_day.py` pins the boundary.
+
 **Proof of parity:** `tools/verify_parity.py` runs the Dart library the Flutter
 app uses and neo's engine over the same matrix — 28 cities × 8 dates (both DST
 changes, a leap day, a Friday, both solstices) × 4 setting sets — and diffs
@@ -374,7 +380,7 @@ fonts/                Lato, Noto Naskh Arabic, Noto Sans Bengali (OFL)
 assets/logo.png       default mark, replaceable
 systemd/              neo-display.service, wifi-unblock.service
 tools/                export_from_flutter, verify_parity, verify_themes, demo,
-                      verify_jumuah, verify_settings, verify_ticks, fb_true,
-                      uinput_keys, measure_1hz, vm_test
+                      verify_jumuah, verify_day, verify_settings, verify_ticks,
+                      fb_true, uinput_keys, measure_1hz, vm_test
 install.sh            Pi installer
 ```

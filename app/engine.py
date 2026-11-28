@@ -199,21 +199,21 @@ class Schedule:
             build_day(datetime.combine(tomorrow, datetime.min.time()), settings, city, names),
             settings, names, terms, tomorrow.weekday() == 4)
 
-        # `displayedPrayers`: flip to tomorrow after today's last cutoff.
-        after_last = False
-        if self.today_displayed:
-            last = self.today_displayed[-1]
-            cutoff = last.jamaah_time if last.is_jamaah_on else last.prayer_time
-            after_last = now > cutoff
-        self.prayers = self.tomorrow_displayed if after_last else self.today_displayed
-        self.is_tomorrow = after_last
+        # The table keeps the *current* day until midnight: a hall screen should
+        # not swap every row to the next day's times the moment Isha passes.
+        # Only the NEXT block moves on, counting to tomorrow's Fajr and
+        # labelling it TOMORROW (the app instead replaced `displayedPrayers`
+        # with tomorrow's list at that point, which is what this departs from).
+        self.prayers = self.today_displayed
 
-        self.next_index = 0
+        self.next_index = -1
         for index, prayer in enumerate(self.prayers):
             cutoff = prayer.jamaah_time if prayer.is_jamaah_on else prayer.prayer_time
             if now < cutoff:
                 self.next_index = index
                 break
+        # -1: every prayer today has passed, so the next one is tomorrow's.
+        self.is_tomorrow = self.next_index < 0 and bool(self.tomorrow_displayed)
 
         self.overlay = self._overlay(now, terms, names)
         self.countdown = None if self.overlay else self._countdown(now)
@@ -235,7 +235,7 @@ class Schedule:
                     return Prayer(label, start, start + timedelta(minutes=minutes),
                                   True, 2, True)
 
-        next_prayer = self.prayers[self.next_index] if self.prayers else None
+        next_prayer = self.next_prayer
         if next_prayer and next_prayer.is_jamaah_on and not next_prayer.is_jummuah:
             if next_prayer.prayer_time <= now < next_prayer.jamaah_time:
                 return None                     # iqamah still pending: no overlay
@@ -251,7 +251,7 @@ class Schedule:
     def _countdown(self, now):
         if not self.prefs.get("prePrayerCountdown"):
             return None
-        prayer = self.prayers[self.next_index] if self.prayers else None
+        prayer = self.next_prayer
         if prayer is None or prayer.original_index == 1:
             return None
         remaining = prayer.begin_time - now
@@ -263,7 +263,11 @@ class Schedule:
 
     @property
     def next_prayer(self):
-        return self.prayers[self.next_index] if self.prayers else None
+        if self.is_tomorrow:
+            return self.tomorrow_displayed[0] if self.tomorrow_displayed else None
+        if 0 <= self.next_index < len(self.prayers):
+            return self.prayers[self.next_index]
+        return None
 
     def next_is_jamaah_pending(self):
         """Between the adhan and the iqamah.

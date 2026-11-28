@@ -171,6 +171,16 @@ def main():
         contact_sheet(portrait_sheet, os.path.join(args.out, "themes-portrait.png"), 5)
         contact_sheet(landscape_sheet, os.path.join(args.out, "themes-landscape.png"), 4)
 
+    # After the last prayer: today's table stays, NEXT moves to tomorrow.
+    last = build_day(datetime.combine(day, datetime.min.time()), cfg.settings,
+                     cfg.prefs.get("city", "dublin"),
+                     STRINGS.prayer_names(cfg.prefs.get("locale", "english")))[5]
+    after = (last.jamaah_time if last.is_jamaah_on else last.prayer_time) \
+        + timedelta(minutes=20)
+    sched, image, size = render_timetable(cfg, after, "portrait")
+    image.save(os.path.join(args.out, "after-last.png"))
+    frames.append((image, "after Isha %s — NEXT tomorrow" % after.strftime("%H:%M")))
+
     # The settings screen itself, opened with Space on a keyboard at the panel.
     for layout, size in (("portrait", PORTRAIT), ("landscape", LANDSCAPE)):
         theme = THEMES.for_locale(int(cfg.prefs.get("theme", 0)),

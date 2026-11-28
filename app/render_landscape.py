@@ -92,7 +92,9 @@ def _left(draw, schedule, palette, settings):
          font("Lato-Black", 96), palette["fg"])
 
     terms = STRINGS.terms(locale)
-    today = terms["today"].capitalize() if not schedule.is_tomorrow else terms["tomorrow"].capitalize()
+    # The footer names the day the table shows; that is the current day until
+    # midnight, whatever the NEXT block is counting to.
+    today = terms["today"].capitalize()
     text(draw, (MARGIN, 1010), "%s @ %s" % (today, schedule.city_name.capitalize()),
          font(font_for(schedule.locale), 26), palette["muted"])
 
@@ -170,6 +172,11 @@ def _right(draw, schedule, palette):
         bottom_y = first + next_row * row_h + row_h - 8 + 2
         rule(draw, PANEL_X, top_y, PANEL_R, palette["accent"], 2)
         rule(draw, PANEL_X, bottom_y, PANEL_R, palette["accent"], 2)
+
+    # Close the panel's table under its last row too.
+    if next_row != len(rows) - 1:
+        rule(draw, PANEL_X, first + (len(rows) - 1) * row_h + row_h - 8 + 2,
+             PANEL_R, palette["panel_rule"], 2)
 
 
 def render(schedule, theme, settings):
