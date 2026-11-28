@@ -53,7 +53,7 @@ def is_dst(when):
 
 class Prayer:
     __slots__ = ("name", "prayer_time", "jamaah_time", "is_jamaah_on",
-                 "original_index", "is_jummuah")
+                 "original_index", "is_jummuah", "tomorrow")
 
     def __init__(self, name, prayer_time, jamaah_time, is_jamaah_on,
                  original_index, is_jummuah=False):
@@ -63,6 +63,9 @@ class Prayer:
         self.is_jamaah_on = is_jamaah_on
         self.original_index = original_index
         self.is_jummuah = is_jummuah
+        # Set when this row is tomorrow's prayer shown at the top of today's
+        # table (the Fajr the screen is counting down to).
+        self.tomorrow = False
 
     @property
     def begin_time(self):
@@ -204,7 +207,7 @@ class Schedule:
         # Only the NEXT block moves on, counting to tomorrow's Fajr and
         # labelling it TOMORROW (the app instead replaced `displayedPrayers`
         # with tomorrow's list at that point, which is what this departs from).
-        self.prayers = self.today_displayed
+        self.prayers = list(self.today_displayed)
 
         self.next_index = -1
         for index, prayer in enumerate(self.prayers):
@@ -214,6 +217,14 @@ class Schedule:
                 break
         # -1: every prayer today has passed, so the next one is tomorrow's.
         self.is_tomorrow = self.next_index < 0 and bool(self.tomorrow_displayed)
+        if self.is_tomorrow:
+            # Show that Fajr as the first row, marked TOMORROW, so the table and
+            # the NEXT block carry the same time. The rest of the table stays on
+            # today until midnight.
+            fajr = self.tomorrow_displayed[0]
+            fajr.tomorrow = True
+            self.prayers[0] = fajr
+            self.next_index = 0
 
         self.overlay = self._overlay(now, terms, names)
         self.countdown = None if self.overlay else self._countdown(now)

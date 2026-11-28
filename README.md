@@ -23,10 +23,13 @@ same 13 themes, same multilingual overlays. Only the rendering stack changed.
 | Timetable | `prayer_timetable` Dart | ported 1:1, verified against Dart |
 
 **One deliberate departure:** after the last prayer the app replaces the whole
-table with tomorrow's times. neo keeps **today's rows until midnight** and moves
-only the NEXT block on, labelled `TOMORROW` — a hall screen should not swap every
-row the moment Isha passes. Everything else (times, names, Jumu'ah, overlays)
-matches. `tools/verify_day.py` pins the boundary.
+table with tomorrow's times. neo keeps **today's rows until midnight** — a hall
+screen should not swap every row the moment Isha passes — and moves on just the
+prayer being counted down to: the **first row becomes tomorrow's Fajr**, tagged
+`TOMORROW` and marked as next, so the table and the `NEXT` block always carry the
+same time. At midnight the day rolls over and the tag disappears. Everything
+else (times, names, Jumu'ah, overlays) matches; `tools/verify_day.py` pins the
+boundary.
 
 **Proof of parity:** `tools/verify_parity.py` runs the Dart library the Flutter
 app uses and neo's engine over the same matrix — 28 cities × 8 dates (both DST

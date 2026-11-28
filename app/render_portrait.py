@@ -132,7 +132,7 @@ def _table(draw, schedule, palette, terms):
     row_h = min(140, int((bottom - first) / max(1, len(rows))))
     gap = 10                                     # space for the divider
 
-    next_row = schedule.next_index if not schedule.is_tomorrow else -1
+    next_row = schedule.next_index
     header_rule = top + 42
 
     for index, prayer in enumerate(rows):
@@ -143,8 +143,16 @@ def _table(draw, schedule, palette, terms):
         colour = palette["accent"] if is_next else palette["fg"]
 
         name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
-        text(draw, (MARGIN, centre), name, font(font_for(schedule.locale), 48),
-             colour, anchor="lm")
+        name_font = font(font_for(schedule.locale), 48)
+        text(draw, (MARGIN, centre), name, name_font, colour, anchor="lm")
+        if prayer.tomorrow:
+            # The table is today's, except this row: the Fajr the countdown is
+            # running to. Say so on the row rather than only in the NEXT block.
+            offset = measure(draw, name, name_font)[0] + 18
+            text(draw, (MARGIN + offset, centre + 2),
+                 terms["tomorrow"].upper(),
+                 font(font_for(schedule.locale, "bold"), 24), palette["muted"],
+                 anchor="lm")
 
         text(draw, (col_adhan, centre), prayer.prayer_time.strftime("%H:%M"),
              font("Lato-Bold", 48), colour, anchor="rm")

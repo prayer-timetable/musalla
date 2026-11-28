@@ -74,6 +74,8 @@ def main():
     check("14:30 a row is highlighted", s.next_index >= 0, str(s.next_index))
     check("14:30 rows are today's",
           s.prayers[0].prayer_time.date() == datetime(2026, 11, 27).date())
+    check("14:30 no row is tagged tomorrow",
+          not any(p.tomorrow for p in s.prayers))
 
     # 17:50 — Isha adhan 18:03, iqamah 18:13.
     s = schedule_at(datetime(2026, 11, 27, 17, 50))
@@ -94,15 +96,21 @@ def main():
           and s.target_time().strftime("%H:%M") == "18:13",
           s.target_time().strftime("%H:%M"))
 
-    # 18:20 — Isha has gone: NEXT is tomorrow's Fajr, the table is still today.
+    # 18:20 — Isha has gone: NEXT is tomorrow's Fajr, and the first row is it.
     s = schedule_at(datetime(2026, 11, 27, 18, 20))
     check("18:20 next is tomorrow's Fajr", s.next_prayer.name == "fajr"
           and s.is_tomorrow, str(s.next_prayer))
-    check("18:20 nothing highlighted", s.next_index == -1, str(s.next_index))
-    check("18:20 rows still today's",
-          s.prayers[0].prayer_time.date() == datetime(2026, 11, 27).date()
-          and s.prayers[-1].name == "isha",
-          "%s..%s" % (s.prayers[0].name, s.prayers[-1].name))
+    check("18:20 the first row is tomorrow's Fajr",
+          s.prayers[0].prayer_time.date() == datetime(2026, 11, 28).date()
+          and s.prayers[0].tomorrow, str(s.prayers[0]))
+    check("18:20 the first row is the highlighted one",
+          s.next_index == 0 and s.prayers[0] is s.next_prayer, str(s.next_index))
+    check("18:20 the table and NEXT agree",
+          s.prayers[0].prayer_time == s.next_prayer.prayer_time)
+    check("18:20 the rest of the rows are today's",
+          all(p.prayer_time.date() == datetime(2026, 11, 27).date()
+              for p in s.prayers[1:]) and not any(p.tomorrow for p in s.prayers[1:]),
+          ", ".join(str(p) for p in s.prayers[1:]))
     check("18:20 the countdown runs to tomorrow's Fajr",
           s.target_time() == s.next_prayer.prayer_time
           and s.count_down() > timedelta(hours=10),
@@ -110,8 +118,12 @@ def main():
 
     # 23:59 — one minute before midnight, still today's table.
     s = schedule_at(datetime(2026, 11, 27, 23, 59))
-    check("23:59 rows still today's",
-          s.prayers[0].prayer_time.date() == datetime(2026, 11, 27).date())
+    check("23:59 the first row is still tomorrow's Fajr",
+          s.prayers[0].tomorrow
+          and s.prayers[0].prayer_time.date() == datetime(2026, 11, 28).date())
+    check("23:59 the rest is still today's",
+          all(p.prayer_time.date() == datetime(2026, 11, 27).date()
+              for p in s.prayers[1:]))
     check("23:59 still counting to tomorrow's Fajr", s.is_tomorrow)
 
     # 00:05 — the day has turned: the table is the new day, nothing special.
@@ -121,11 +133,13 @@ def main():
     check("00:05 next is today's Fajr",
           s.next_prayer.name == "fajr" and not s.is_tomorrow
           and s.next_index == 0)
+    check("00:05 no row is tagged tomorrow",
+          not any(p.tomorrow for p in s.prayers))
 
     # Sunday 23:59 — the table must not be tomorrow's Saturday-ish list.
     s = schedule_at(datetime(2026, 11, 29, 23, 59))
     check("23:59 keeps its own weekday rows",
-          s.prayers[0].prayer_time.date() == datetime(2026, 11, 29).date())
+          s.prayers[1].prayer_time.date() == datetime(2026, 11, 29).date())
 
     # ------------------------------------------------- the closing rule on the table
     cfg = Config(os.path.join(HERE, "..", "..", "resources", "neo-demo",

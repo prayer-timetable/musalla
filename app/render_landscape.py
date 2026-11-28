@@ -140,7 +140,7 @@ def _right(draw, schedule, palette):
     bottom = H - 70
     row_h = int((bottom - first) / max(1, len(rows)))
 
-    next_row = schedule.next_index if not schedule.is_tomorrow else -1
+    next_row = schedule.next_index
     header_rule = top + 40
 
     for index, prayer in enumerate(rows):
@@ -151,8 +151,15 @@ def _right(draw, schedule, palette):
         colour = palette["accent"] if is_next else palette["panel_fg"]
 
         row_name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
-        text(draw, (PANEL_X, centre), row_name,
-             font(font_for(schedule.locale), 46), colour, anchor="lm")
+        name_font = font(font_for(schedule.locale), 46)
+        text(draw, (PANEL_X, centre), row_name, name_font, colour, anchor="lm")
+        if prayer.tomorrow:
+            terms = STRINGS.terms(schedule.locale)
+            offset = measure(draw, row_name, name_font)[0] + 16
+            text(draw, (PANEL_X + offset, centre + 2),
+                 terms["tomorrow"].upper(),
+                 font(font_for(schedule.locale, "bold"), 22), palette["panel_muted"],
+                 anchor="lm")
 
         text(draw, (col_adhan, centre), prayer.prayer_time.strftime("%H:%M"),
              font("Lato-Bold", 46), colour, anchor="rm")
