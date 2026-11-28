@@ -239,8 +239,8 @@ class ScreenPalette:
     """
 
     def __init__(self, bg, panel, fg, panel_fg, muted, panel_muted, accent_bar,
-                 accent_text, highlight_bg, highlight_border, highlight_fg,
-                 highlight_muted, rule, panel_rule):
+                 accent_text, highlight_bg, highlight_fg, highlight_muted,
+                 rule, panel_rule):
         self.bg = bg
         self.panel = panel
         self.fg = fg
@@ -250,7 +250,6 @@ class ScreenPalette:
         self.accent_bar = accent_bar
         self.accent_text = accent_text
         self.highlight_bg = highlight_bg
-        self.highlight_border = highlight_border
         self.highlight_fg = highlight_fg
         self.highlight_muted = highlight_muted
         self.rule = rule
@@ -288,8 +287,6 @@ class ScreenPalette:
             highlight_fg = ensure_contrast(accent_text, highlight_bg, 5.5,
                                            dark_text=False)
             highlight_bg = fit_pair(highlight_fg, highlight_bg, 5.5, dark_text=False)
-            highlight_border = ensure_contrast(accent_bar, highlight_bg, 2.4,
-                                               dark_text=False)
             highlight_muted = ensure_contrast(blend(highlight_fg, highlight_bg, 0.22),
                                               highlight_bg, 4.8, dark_text=False)
             rule = blend(fg, bg, 0.72)
@@ -324,13 +321,11 @@ class ScreenPalette:
             highlight_fg = ensure_contrast(accent_text, highlight_bg, 5.5,
                                            dark_text=True)
             highlight_bg = fit_pair(highlight_fg, highlight_bg, 5.5, dark_text=True)
-            highlight_border = ensure_contrast(accent_bar, highlight_bg, 2.2,
-                                               dark_text=True)
             highlight_muted = ensure_contrast(blend(highlight_fg, highlight_bg, 0.20),
                                               highlight_bg, 4.8, dark_text=True)
             rule = blend(fg, bg, 0.72)
             panel_rule = blend(panel_fg, panel, 0.72)
 
         return cls(bg, panel, fg, panel_fg, muted, panel_muted, accent_bar,
-                   accent_text, highlight_bg, highlight_border, highlight_fg,
-                   highlight_muted, rule, panel_rule)
+                   accent_text, highlight_bg, highlight_fg, highlight_muted,
+                   rule, panel_rule)

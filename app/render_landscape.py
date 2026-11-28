@@ -38,7 +38,6 @@ def _palette(theme):
         "panel_muted": p.panel_muted,
         "panel_rule": p.panel_rule,
         "highlight_bg": p.highlight_bg,
-        "highlight_border": p.highlight_border,
         "highlight_fg": p.highlight_fg,
         "highlight_muted": p.highlight_muted,
     }
@@ -148,11 +147,9 @@ def _right(draw, schedule, palette):
         is_next = index == schedule.next_index and not schedule.is_tomorrow
         colour = palette["highlight_fg"] if is_next else palette["panel_fg"]
         if is_next:
-            draw.rounded_rectangle([PANEL_X - 18, row_top + 2, PANEL_R + 18, row_bottom - 2],
-                                   radius=24, fill=palette["highlight_bg"],
-                                   outline=palette["highlight_border"], width=3)
-            draw.rectangle([PANEL_X - 18, row_top + 2, PANEL_X - 6, row_bottom - 2],
-                           fill=palette["accent_bar"])
+            # Same treatment as portrait: a flat band between the rules.
+            draw.rectangle([PANEL_X, row_top, PANEL_R, row_bottom],
+                           fill=palette["highlight_bg"])
 
         row_name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
         text(draw, (PANEL_X, centre), row_name,

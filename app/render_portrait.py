@@ -26,7 +26,6 @@ def _palette(theme):
         "accent": p.accent_text,
         "accent_bar": p.accent_bar,
         "highlight_bg": p.highlight_bg,
-        "highlight_border": p.highlight_border,
         "highlight_fg": p.highlight_fg,
         "highlight_muted": p.highlight_muted,
         "rule": p.rule,
@@ -145,11 +144,10 @@ def _table(draw, schedule, palette, terms):
         is_next = index == schedule.next_index and not schedule.is_tomorrow
         colour = palette["highlight_fg"] if is_next else palette["fg"]
         if is_next:
-            draw.rounded_rectangle([MARGIN - 20, row_top, W - MARGIN + 20, row_bottom],
-                                   radius=22, fill=palette["highlight_bg"],
-                                   outline=palette["highlight_border"], width=3)
-            draw.rectangle([MARGIN - 20, row_top, MARGIN - 10, row_bottom],
-                           fill=palette["accent_bar"])
+            # Plain band between the row rules: no border, no rounding, no
+            # accent stripe — the tint alone marks the next prayer.
+            draw.rectangle([MARGIN, row_top, W - MARGIN, row_bottom],
+                           fill=palette["highlight_bg"])
 
         name = prayer.name if schedule.locale == "arabic" else prayer.name.upper()
         text(draw, (MARGIN, centre), name, font(font_for(schedule.locale), 48),
