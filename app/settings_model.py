@@ -181,9 +181,8 @@ class SettingsModel:
         Built from `wifi.networks()` (a cached scan), so a UI can rebuild this
         cheaply; scanning and connecting happen off the render thread.
         """
-        if not wifi.available():
-            return [Field("Networks", "action",
-                          lambda: "no NetworkManager or wpa_supplicant",
+        if not wifi.available() or not wifi.has_radio():
+            return [Field("Networks", "action", wifi.unavailable_reason,
                           lambda _value: None)]
         fields = [
             Field("Connection", "action", wifi.status, lambda _value: None),

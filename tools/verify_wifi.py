@@ -109,6 +109,7 @@ def main():
               by_ssid["Mosque-Guest"].value_text())
 
         # -------------------------------------------------------------- status
+        check("this laptop reports its radio", wifi.has_radio())
         check("status names the network and address",
               wifi.status() == "connected to Mosque-Guest · 192.168.8.163",
               wifi.status())
@@ -216,16 +217,27 @@ def main():
         # ------------------------------------------------- no backend at all
         wifi._nmcli = lambda: None
         original_which = wifi.shutil.which
+        original_radio = wifi.has_radio
         wifi.shutil.which = lambda name: None
         try:
             check("no tooling is detected", not wifi.available())
+            # With a radio but no tooling: say what to install.
+            wifi.has_radio = lambda: True
             model = SettingsModel(cfg)
             fields = model.sections[-1][1]
-            check("the screen says why there is nothing to pick",
-                  fields[0].get().startswith("no NetworkManager"),
+            check("a radio without tooling says what to install",
+                  fields[0].get().startswith("no NetworkManager")
+                  and "install" in fields[0].get(), fields[0].get())
+            # With neither (a VM): say there is no radio, not "no tooling".
+            wifi.has_radio = lambda: False
+            model = SettingsModel(cfg)
+            fields = model.sections[-1][1]
+            check("a machine with no radio says so",
+                  fields[0].get() == "no Wi-Fi device on this machine",
                   fields[0].get())
         finally:
             wifi.shutil.which = original_which
+            wifi.has_radio = original_radio
     finally:
         wifi._run = original_run
         wifi._nmcli = original_nmcli

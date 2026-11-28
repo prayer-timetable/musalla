@@ -232,8 +232,10 @@ notice at the foot of the screen, e.g. `· connected to Mosque (192.168.8.42)`.
 
 - **Backend:** NetworkManager via `nmcli` (Raspberry Pi OS Bookworm+ and
   Omarchy). Images still on `wpa_supplicant` + `dhcpcd` fall back to `wpa_cli`,
-  which saves the network with `save_config`. With neither installed the section
-  says so instead of pretending there are no networks.
+  which saves the network with `save_config`. When there is nothing to choose
+  from the section says which it is: **"no Wi-Fi device on this machine"** (a
+  VM, a Pi with the radio disabled, a board without one) or **"no NetworkManager
+  or wpa_supplicant (install network-manager)"** — never an empty list.
 - **Credentials** are handed to NetworkManager, which stores them in
   `/etc/NetworkManager/system-connections/` (mode 600). They are not written to
   `config.json` and never appear on the screen unmasked.

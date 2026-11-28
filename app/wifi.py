@@ -132,6 +132,30 @@ def available():
     return backend() is not None
 
 
+def has_radio():
+    """Is there a wireless interface at all? A VM usually has none."""
+    try:
+        names = [name for name in os.listdir("/sys/class/net") if name != "lo"]
+    except OSError:
+        return False
+    for name in names:
+        if name.startswith(("wlan", "wlp", "wlx", "wlo")):
+            return True
+        if os.path.exists("/sys/class/net/%s/wireless" % name) or \
+                os.path.exists("/sys/class/net/%s/phy80211" % name):
+            return True
+    return False
+
+
+def unavailable_reason():
+    """Why there is nothing to pick from, in the order that matters."""
+    if not has_radio():
+        return "no Wi-Fi device on this machine"
+    if not available():
+        return "no NetworkManager or wpa_supplicant (install network-manager)"
+    return ""
+
+
 def _nm_running():
     done = _run(["nmcli", "-t", "-f", "RUNNING", "general"], timeout=10)
     return (done.stdout or "").strip().lower() == "running"
@@ -159,8 +183,10 @@ def _wifi_interface():
 
 def status():
     """One line for the settings row, e.g. "connected to Foo · 192.168.1.20"."""
+    if not has_radio():
+        return "no Wi-Fi device on this machine"
     if not available():
-        return "no NetworkManager or wpa_supplicant found"
+        return "no NetworkManager or wpa_supplicant (install network-manager)"
     try:
         if backend() == "nmcli":
             if not _nm_running():
