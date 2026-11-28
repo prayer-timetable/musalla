@@ -258,7 +258,7 @@ Connection                     connected to Mosque · 192.168.8.42
 Scan for networks
 Mosque                                          87%  WPA2
 Cafe Guest                                      62%  open
-DIRECT-printer                                 41%  WPA2
+DIRECT-printer                                  41%  WPA2
 ```
 
 `Up/Down` to pick one, `Enter` to join. A secured network asks for the password
