@@ -2,7 +2,9 @@
 from datetime import timedelta
 
 from hijri import format_date, from_gregorian
-from render_common import (digital, fit, font, font_for, measure, new_canvas, rule, text)
+from render_common import (column_words, countdown_label, date_line, fit, font,
+                           font_for, header_lines, measure, new_canvas,
+                           next_label, rule, text, ui)
 from themes import ScreenPalette
 from strings import STRINGS, overlay_mobile_lines, overlay_reason_lines
 
@@ -30,23 +32,18 @@ def _palette(theme):
 
 
 def _header(draw, schedule, palette, settings):
-    org = (settings.get("orgName") or "").strip()
-    text(draw, (MARGIN, 58), org.upper() if org else "PRAYER TIMES",
-         font("Lato-Bold", 26), palette["muted"])
-    text(draw, (MARGIN, 92), "Prayer Times" if org else STRINGS.terms(schedule.locale)["prayer"].title(),
-         font("Lato-Black", 44), palette["fg"])
-
     locale = schedule.locale
-    month_short, _ = STRINGS.gregorian(locale, schedule.now.month)
-    weekday = schedule.now.strftime("%A")
-    date_line = ("%s, %d %s %d" % (weekday, schedule.now.day, month_short,
-                                   schedule.now.year)
-                 if locale != "arabic" else
-                 "%d %s %d" % (schedule.now.day, month_short, schedule.now.year))
+    top, title = header_lines(schedule, settings)
+    rtl = "rtl" if locale == "arabic" else None
+    text(draw, (MARGIN, 58), top, font(font_for(locale, "bold"), 26),
+         palette["muted"], direction=rtl)
+    text(draw, (MARGIN, 92), title, font(font_for(locale, "black"), 44),
+         palette["fg"], direction=rtl)
 
     # Date and the live clock share the row; the clock keeps seconds so it is
     # readable at a glance from the back of the hall.
-    text(draw, (MARGIN, 158), date_line, font(font_for(locale), 36), palette["fg"])
+    text(draw, (MARGIN, 158), date_line(schedule), font(font_for(locale), 36),
+         palette["fg"], direction="rtl" if locale == "arabic" else None)
     # Big enough to read across the hall: centred on the date/Hijri pair.
     text(draw, (W - MARGIN, 196), schedule.now.strftime("%H:%M:%S"),
          font("Lato-Black", 64), palette["fg"], anchor="rm")
@@ -66,12 +63,13 @@ def _hijri_shift(schedule):
 def _next_block(draw, schedule, palette, settings):
     prayer = schedule.next_prayer
     if prayer is None:
-        text(draw, (MARGIN, 360), "No timetable data", font("Lato-Black", 64), palette["fg"])
+        text(draw, (MARGIN, 360), ui(schedule, "no_data"),
+             font("Lato-Black", 64), palette["fg"])
         return
 
-    tomorrow = prayer.prayer_time.date() != schedule.now.date()
-    label = "NEXT · TOMORROW" if tomorrow else "NEXT"
-    text(draw, (MARGIN, 336), label, font("Lato-Bold", 26), palette["accent"])
+    text(draw, (MARGIN, 336), next_label(schedule),
+         font(font_for(schedule.locale, "bold"), 26), palette["accent"],
+         direction="rtl" if schedule.locale == "arabic" else None)
 
     # While the iqamah is pending it belongs in the title, e.g.
     # "Jummuah 1 Iqamah" — no separate qualifier line under the bar.
@@ -97,8 +95,10 @@ def band_image(schedule, palette):
     # "IN" matters: an unlabelled 12:08:32 next to a bare clock reads as a
     # time, which had people expecting Dhuhr at 12:08 when the next prayer was
     # tomorrow's Fajr.
-    label = "IN " + digital(schedule.count_down())
-    text(draw, (MARGIN, 6), label, font("Lato-Bold", 46), palette["accent"])
+    label = countdown_label(schedule)
+    text(draw, (MARGIN, 6), label, font(font_for(schedule.locale, "bold"), 46),
+         palette["accent"],
+         direction="rtl" if schedule.locale == "arabic" else None)
 
     # progress bar under the strip
     bar_y = BAND_H - 10
@@ -119,12 +119,14 @@ def _table(draw, schedule, palette, terms):
     col_adhan = 660 if jamaah_on else W - MARGIN
     col_iqamah = W - MARGIN
 
-    for label, x, anchor in (("PRAYER", MARGIN, "la"),
-                             ("ADHAN", col_adhan, "ra"),
-                             ("IQAMAH", col_iqamah, "ra")):
-        if label == "IQAMAH" and not jamaah_on:
+    prayer_word, adhan_word, iqamah_word = column_words(schedule)
+    for label, x, anchor, shown in ((prayer_word, MARGIN, "la", True),
+                                    (adhan_word, col_adhan, "ra", True),
+                                    (iqamah_word, col_iqamah, "ra", jamaah_on)):
+        if not shown:
             continue
-        text(draw, (x, top), label, font("Lato-Bold", 26), palette["muted"], anchor=anchor)
+        text(draw, (x, top), label, font(font_for(schedule.locale), 26),
+             palette["muted"], anchor=anchor)
     rule(draw, MARGIN, top + 42, W - MARGIN, palette["rule"], 2)
 
     first = top + 58

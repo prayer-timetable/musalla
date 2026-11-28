@@ -1,7 +1,9 @@
-"""Shared drawing helpers: fonts, fitting, and the minimal ICCI look."""
+"""Shared drawing helpers: fonts, fitting, labels, and the minimal ICCI look."""
 import os
 
 from PIL import Image, ImageDraw, ImageFont
+
+from strings import STRINGS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT_DIR = os.path.join(HERE, "fonts")
@@ -120,3 +122,60 @@ def icon_phone_off(draw, cx, cy, size, colour):
                    fill=fill(colour))
     # slash
     draw.line([cx - half, cy + half, cx + half, cy - half], fill=fill(colour), width=w)
+
+
+# ---------------------------------------------------------------- screen words
+
+def ui(schedule, key):
+    return STRINGS.ui(schedule.locale, key)
+
+
+def date_line(schedule):
+    """e.g. "Saturday, 28 Nov 2026" / "subota, 28 nov 2026" / "السبت، 27 نوفمبر 2026".
+
+    The weekday comes from the locale table, not `strftime`, which is always
+    English — that mismatch ("Saturday, 28 stu 2026") is what gave it away.
+    Bosnian days and months are lower case; English is capitalised; Arabic has
+    no case and uses the Arabic comma.
+    """
+    locale = schedule.locale
+    month_short, _ = STRINGS.gregorian(locale, schedule.now.month)
+    day = STRINGS.weekday(locale, schedule.now.weekday())
+    if locale == "english":
+        day = day.capitalize()
+    comma = "،" if locale == "arabic" else ","
+    return "%s%s %d %s %d" % (day, comma, schedule.now.day, month_short,
+                              schedule.now.year)
+
+
+def next_label(schedule):
+    """NEXT, plus TOMORROW when the prayer being counted down to is tomorrow's."""
+    label = ui(schedule, "next")
+    prayer = schedule.next_prayer
+    if prayer is not None and prayer.prayer_time.date() != schedule.now.date():
+        label += " · " + STRINGS.terms(schedule.locale)["tomorrow"].upper()
+    return label
+
+
+def countdown_label(schedule):
+    return "%s %s" % (ui(schedule, "in"), digital(schedule.count_down()))
+
+
+def column_words(schedule):
+    """PRAYER / ADHAN / IQAMAH in the screen's language (Latin upper-cased)."""
+    terms = STRINGS.terms(schedule.locale)
+    return (terms["prayer"].upper(), terms["adhan"].upper(),
+            terms["iqamah"].upper())
+
+
+def header_lines(schedule, settings):
+    """The organisation line over the title line.
+
+    With an organisation name the title still needs to be localised — it used to
+    stay "Prayer Times" in every language.
+    """
+    org = (settings.get("orgName") or "").strip()
+    title = ui(schedule, "prayer_times")
+    if org:
+        return org.upper(), title
+    return title.upper(), STRINGS.terms(schedule.locale)["prayer"].title()

@@ -17,6 +17,8 @@ GREGORIAN = {
         "long": ["January", "February", "March", "April", "May", "June", "July",
                  "August", "September", "October", "November", "December"],
         "days_short": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        "days_long": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+                      "Saturday", "Sunday"],
     },
     "bosnian": {
         "short": ["jan", "feb", "mar", "apr", "maj", "jun",
@@ -24,6 +26,8 @@ GREGORIAN = {
         "long": ["januar", "februar", "mart", "april", "maj", "juni", "juli",
                  "avgust", "septembar", "oktobar", "novembar", "decembar"],
         "days_short": ["pon", "uto", "sri", "čet", "pet", "sub", "ned"],
+        "days_long": ["ponedjeljak", "utorak", "srijeda", "četvrtak", "petak",
+                      "subota", "nedjelja"],
     },
     "arabic": {
         "short": ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
@@ -32,7 +36,21 @@ GREGORIAN = {
                  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"],
         "days_short": ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس",
                        "الجمعة", "السبت", "الأحد"],
+        "days_long": ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس",
+                      "الجمعة", "السبت", "الأحد"],
     },
+}
+
+# Words the Flutter app hardcodes in English rather than translating: the
+# screen title, NEXT, the countdown's "in". The rest of the vocabulary comes
+# from the app's own `terms`, so this table is only for what it never had.
+UI_WORDS = {
+    "english": {"prayer_times": "Prayer Times", "next": "NEXT", "in": "IN",
+                "no_data": "No timetable data"},
+    "bosnian": {"prayer_times": "Vremena namaza", "next": "SLJEDEĆI",
+                "in": "ZA", "no_data": "Nema podataka"},
+    "arabic": {"prayer_times": "أوقات الصلاة", "next": "التالي",
+               "in": "بعد", "no_data": "لا توجد بيانات"},
 }
 
 EASTERN_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
@@ -83,6 +101,16 @@ class Strings:
     def gregorian(self, locale, month):
         table = GREGORIAN.get(locale, GREGORIAN["english"])
         return table["short"][month - 1], table["long"][month - 1]
+
+    def weekday(self, locale, weekday):
+        """Long weekday name; `weekday` is Python's Monday=0."""
+        table = GREGORIAN.get(locale, GREGORIAN["english"])
+        return (table.get("days_long") or table["days_short"])[weekday]
+
+    @staticmethod
+    def ui(locale, key):
+        words = UI_WORDS.get(locale) or UI_WORDS["english"]
+        return words.get(key) or UI_WORDS["english"][key]
 
     def hijri_pack(self, locale):
         """App locales are english/arabic/bosnian; the hijri data is en/ar/bs."""

@@ -6,7 +6,9 @@ Right : the timetable, full height, next row highlighted.
 from datetime import timedelta
 
 from hijri import format_date, from_gregorian
-from render_common import digital, fit, font, font_for, measure, new_canvas, rule, text
+from render_common import (column_words, countdown_label, date_line, fit, font,
+                           font_for, header_lines, measure, new_canvas,
+                           next_label, rule, text, ui)
 from strings import STRINGS
 from themes import ScreenPalette
 
@@ -46,18 +48,16 @@ def _hijri_date(schedule):
 
 
 def _left(draw, schedule, palette, settings):
-    org = (settings.get("orgName") or "").strip()
-    text(draw, (MARGIN, 56), org.upper() if org else "PRAYER TIMES",
-         font("Lato-Bold", 26), palette["muted"])
-    text(draw, (MARGIN, 90), "Prayer Times", font("Lato-Black", 44), palette["fg"])
-
     locale = schedule.locale
-    month_short, _ = STRINGS.gregorian(locale, schedule.now.month)
-    weekday = schedule.now.strftime("%A")
-    date_line = ("%s, %d %s %d" % (weekday, schedule.now.day, month_short, schedule.now.year)
-                 if locale != "arabic" else
-                 "%d %s %d" % (schedule.now.day, month_short, schedule.now.year))
-    text(draw, (MARGIN, 158), date_line, font(font_for(locale), 32), palette["fg"])
+    top, title = header_lines(schedule, settings)
+    rtl = "rtl" if locale == "arabic" else None
+    text(draw, (MARGIN, 56), top, font(font_for(locale, "bold"), 26),
+         palette["muted"], direction=rtl)
+    text(draw, (MARGIN, 90), title, font(font_for(locale, "black"), 44),
+         palette["fg"], direction=rtl)
+
+    text(draw, (MARGIN, 158), date_line(schedule), font(font_for(locale), 32),
+         palette["fg"], direction="rtl" if locale == "arabic" else None)
     text(draw, (MARGIN, 202), format_date(_hijri_date(schedule), "d MMMM yyyy", locale),
          font("NotoNaskhArabic" if locale == "arabic" else "Lato-Regular", 26),
          palette["muted"], direction="rtl" if locale == "arabic" else None)
@@ -69,13 +69,13 @@ def _left(draw, schedule, palette, settings):
 
     prayer = schedule.next_prayer
     if prayer is None:
-        text(draw, (MARGIN, 640), "No timetable data",
+        text(draw, (MARGIN, 640), ui(schedule, "no_data"),
              font("Lato-Black", 56), palette["fg"])
         return
 
-    tomorrow = prayer.prayer_time.date() != schedule.now.date()
-    text(draw, (MARGIN, 476), "NEXT · TOMORROW" if tomorrow else "NEXT",
-         font("Lato-Bold", 24), palette["accent"])
+    text(draw, (MARGIN, 476), next_label(schedule),
+         font(font_for(schedule.locale, "bold"), 24), palette["accent"],
+         direction="rtl" if schedule.locale == "arabic" else None)
 
     # The iqamah qualifier lives in the title ("Jummuah 1 Iqamah"); there is no
     # separate caption line under the progress bar.
@@ -101,8 +101,10 @@ def _left(draw, schedule, palette, settings):
 
 def band_image(schedule, palette):
     image, draw = new_canvas((LEFT_RIGHT - MARGIN, BAND_H), palette["bg"])
-    label = "IN " + digital(schedule.count_down())
-    text(draw, (0, 6), label, font("Lato-Bold", 48), palette["accent"])
+    label = countdown_label(schedule)
+    text(draw, (0, 6), label, font(font_for(schedule.locale, "bold"), 48),
+         palette["accent"],
+         direction="rtl" if schedule.locale == "arabic" else None)
 
     bar_y = BAND_H - 12
     width = LEFT_RIGHT - MARGIN
@@ -127,13 +129,14 @@ def _right(draw, schedule, palette):
     col_iqamah = PANEL_R
 
     top = 84
-    for label, x, anchor in (("PRAYER", PANEL_X, "la"),
-                             ("ADHAN", col_adhan, "ra"),
-                             ("IQAMAH", col_iqamah, "ra")):
-        if label == "IQAMAH" and not jamaah_on:
+    prayer_word, adhan_word, iqamah_word = column_words(schedule)
+    for label, x, anchor, shown in ((prayer_word, PANEL_X, "la", True),
+                                    (adhan_word, col_adhan, "ra", True),
+                                    (iqamah_word, col_iqamah, "ra", jamaah_on)):
+        if not shown:
             continue
-        text(draw, (x, top), label, font("Lato-Bold", 24), palette["panel_muted"],
-             anchor=anchor)
+        text(draw, (x, top), label, font(font_for(schedule.locale), 24),
+             palette["panel_muted"], anchor=anchor)
     rule(draw, PANEL_X, top + 40, PANEL_R, palette["panel_rule"], 2)
 
     first = top + 70

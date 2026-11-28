@@ -115,6 +115,32 @@ python3 tools/verify_themes.py          # table + pass/fail for all 13
 It fails the build if a theme turns white, duplicates another's canvas, or drops
 below a target — the audit that produced the table above.
 
+## Languages
+
+Three locales, all of them the screen and not just the prayer names: English,
+Bosnian and Arabic. What changes with the language:
+
+| | English | Bosnian | Arabic |
+|---|---|---|---|
+| title | Prayer Times | Vremena namaza | أوقات الصلاة |
+| date | Saturday, 28 Nov 2026 | subota, 28 nov 2026 | السبت، 28 نوفمبر 2026 |
+| next | NEXT | SLJEDEĆI | التالي |
+| … tomorrow | NEXT · TOMORROW | SLJEDEĆI · SUTRA | التالي · غداً |
+| countdown | IN 09:20:14 | ZA 09:20:14 | بعد 09:20:14 |
+| columns | PRAYER / ADHAN / IQAMAH | NAMAZ / EZAN / IKAMET | صلاة / أذان / إقامة |
+| footer | Today @ Dublin | Danas @ Dublin | اليوم @ Dublin |
+| overlays | Prayer will begin after: | Namaz će početi za: | ستبدأ الصلاة بعد: |
+
+The weekday comes from the locale table rather than `strftime`, which is always
+English. Bosnian keeps days and months lower case, Arabic uses its own comma and
+is drawn RTL, and Arabic text uses Noto Naskh — Lato has no Arabic glyphs, so
+drawing it in Lato is what produced rows of `□` boxes.
+
+**The bundled Lato is the full OFL font, not the app's subset.** The Flutter app
+ships a subset with no `č` (U+010D), so "početi" renders as "po□eti" there;
+`tools/verify_i18n.py` checks every string the screen can print against the font
+that draws it, and fails on a missing glyph.
+
 ## Overlays
 
 Same three states as the app, all **light-on-dark** regardless of theme:
@@ -384,6 +410,6 @@ assets/logo.png       default mark, replaceable
 systemd/              neo-display.service, wifi-unblock.service
 tools/                export_from_flutter, verify_parity, verify_themes, demo,
                       verify_jumuah, verify_day, verify_settings, verify_ticks,
-                      fb_true, uinput_keys, measure_1hz, vm_test
+                      verify_i18n, fb_true, uinput_keys, measure_1hz, vm_test
 install.sh            Pi installer
 ```

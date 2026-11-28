@@ -5,7 +5,8 @@ the same rule the Flutter app got in 0.4.5 — a hall screen must not glow.
 """
 from datetime import timedelta
 
-from render_common import blend, fit, font, icon_phone_off, measure, new_canvas, text
+from render_common import (blend, fit, font, font_for, icon_phone_off, measure,
+                           new_canvas, text, ui)
 from strings import (STRINGS, overlay_countdown_lines, overlay_mobile_lines,
                      overlay_reason_lines)
 from themes import OverlayPalette
@@ -42,8 +43,10 @@ def render_countdown(size, schedule, theme, settings, seconds):
     extra = bool(settings.get("extraOverlayLanguages"))
     org = (settings.get("orgName") or "").strip()
 
-    text(draw, (width // 2, 60), org.upper() if org else "PRAYER TIMES",
-         font("Lato-Bold", max(20, width // 42)), palette.accent, anchor="ma")
+    text(draw, (width // 2, 60),
+         org.upper() if org else ui(schedule, "prayer_times").upper(),
+         font(font_for(locale, "bold"), max(20, width // 42)), palette.accent,
+         anchor="ma", direction="rtl" if locale == "arabic" else None)
 
     lines = overlay_countdown_lines(locale, extra)
     _lines(draw, lines, width // 2, int(height * 0.26), 56 if not extra else 48,
@@ -61,7 +64,8 @@ def render_countdown(size, schedule, theme, settings, seconds):
 
     text(draw, (width // 2, height - 70), "%s @ %s" % (
         terms["today"].capitalize(), schedule.city_name.capitalize()),
-         font("Lato-Regular", 28), palette.accent, anchor="ma")
+         font(font_for(locale), 28), palette.accent, anchor="ma",
+         direction="rtl" if locale == "arabic" else None)
     return image
 
 
@@ -75,8 +79,10 @@ def render_in_progress(size, schedule, theme, settings, prayer):
     extra = bool(settings.get("extraOverlayLanguages"))
     org = (settings.get("orgName") or "").strip()
 
-    text(draw, (width // 2, 56), org.upper() if org else "PRAYER TIMES",
-         font("Lato-Bold", max(20, width // 44)), palette.accent, anchor="ma")
+    text(draw, (width // 2, 56),
+         org.upper() if org else ui(schedule, "prayer_times").upper(),
+         font(font_for(locale, "bold"), max(20, width // 44)), palette.accent,
+         anchor="ma", direction="rtl" if locale == "arabic" else None)
     text(draw, (width - 60, 56), schedule.now.strftime("%H:%M"),
          font("Lato-Bold", 34), palette.accent, anchor="ra")
 
@@ -101,7 +107,8 @@ def render_in_progress(size, schedule, theme, settings, prayer):
 
     text(draw, (width // 2, height - 76),
          "%s %s" % (terms["iqamah"].capitalize(), prayer.jamaah_time.strftime("%H:%M")),
-         font("Lato-Regular", 28), palette.foreground, anchor="ma")
+         font(font_for(locale), 28), palette.foreground, anchor="ma",
+         direction="rtl" if locale == "arabic" else None)
     return image
 
 
