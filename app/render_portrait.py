@@ -50,8 +50,9 @@ def _header(draw, schedule, palette, settings):
     # Date and the live clock share the row; the clock keeps seconds so it is
     # readable at a glance from the back of the hall.
     text(draw, (MARGIN, 158), date_line, font(font_for(locale), 36), palette["fg"])
-    text(draw, (W - MARGIN, 154), schedule.now.strftime("%H:%M:%S"),
-         font("Lato-Bold", 38), palette["fg"], anchor="ra")
+    # Big enough to read across the hall: centred on the date/Hijri pair.
+    text(draw, (W - MARGIN, 196), schedule.now.strftime("%H:%M:%S"),
+         font("Lato-Black", 64), palette["fg"], anchor="rm")
 
     hijri = from_gregorian(*_hijri_shift(schedule))
     text(draw, (MARGIN, 208), format_date(hijri, "d MMMM yyyy", locale),
