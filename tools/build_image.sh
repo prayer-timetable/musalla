@@ -246,9 +246,23 @@ assert_clean
 say "verifying the image"
 VLOOP=$(losetup --find --show --partscan --read-only "$IMG")
 VROOT=$WORK/verify
-mkdir -p "$VROOT"
-trap 'umount "$VROOT" 2>/dev/null; losetup -d "$VLOOP" 2>/dev/null; rmdir "$VROOT" 2>/dev/null' EXIT
+VBOOT=$WORK/verify-boot
+mkdir -p "$VROOT" "$VBOOT"
+
+verify_cleanup() {
+    set +e
+    umount "$VBOOT" 2>/dev/null
+    umount "$VROOT" 2>/dev/null
+    losetup -d "$VLOOP" 2>/dev/null
+    rmdir "$VBOOT" "$VROOT" 2>/dev/null
+    set -e
+}
+trap verify_cleanup EXIT
+
+# Both partitions: the boot files live on p1, and checking them through the
+# mounted root used to work only because the image happened to stay mounted.
 mount -o ro "${VLOOP}p2" "$VROOT"
+mount -o ro "${VLOOP}p1" "$VBOOT"
 
 MISSING=""
 want() {
@@ -268,15 +282,13 @@ want "$VROOT/etc/NetworkManager/conf.d/99-neo.conf"
 want "$VROOT/home/$USERNAME/.ssh/authorized_keys"
 grep -q "^$USERNAME:" "$VROOT/etc/passwd" || MISSING="$MISSING passwd:$USERNAME"
 [ "$(cat "$VROOT/etc/hostname")" = "$HOSTNAME_" ] || MISSING="$MISSING hostname"
-grep -q consoleblank=0 "$BOOT/cmdline.txt" || MISSING="$MISSING consoleblank"
-grep -q disable_splash=1 "$BOOT/config.txt" || MISSING="$MISSING disable_splash"
-want "$BOOT/ssh"
-want "$BOOT/neo-wifi.txt.example"
+grep -q consoleblank=0 "$VBOOT/cmdline.txt" || MISSING="$MISSING consoleblank"
+grep -q disable_splash=1 "$VBOOT/config.txt" || MISSING="$MISSING disable_splash"
+want "$VBOOT/ssh"
+want "$VBOOT/neo-wifi.txt.example"
 [ -x "$VROOT/usr/bin/python3" ] || MISSING="$MISSING python3"
 
-umount "$VROOT"
-losetup -d "$VLOOP"
-rmdir "$VROOT" 2>/dev/null || true
+verify_cleanup
 trap - EXIT
 assert_clean
 [ -z "$MISSING" ] || die "the image is missing:$MISSING"
