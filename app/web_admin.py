@@ -22,6 +22,7 @@ from config import PRESETS
 from engine import CITY_IDS, CITY_NAMES, Schedule
 from strings import STRINGS
 from themes import THEMES
+from version import describe
 
 LOGO_PATH = os.environ.get("MUSALLA_LOGO", "/var/lib/musalla/logo.png")
 
@@ -110,7 +111,7 @@ def _page(cfg, message=""):
  a {{ color: #7fc4ff; }}
 </style></head>
 <body>
-<header><h1>Musalla — admin</h1>
+<header><h1>Musalla — admin</h1><span class="muted">{version}</span>
   <span class="muted">{}</span>
   <a href="/preview.png" target="_blank">preview</a>
   <a href="/status">status</a>
@@ -231,6 +232,7 @@ def _page(cfg, message=""):
         int(settings.get("jummuahMinutes", 45)),
         checked(prefs.get("online")), html.escape(prefs.get("url", "")),
         ", ".join(p["name"] for p in PRESETS), settings.get("fetchedTime", "-"),
+        version=describe(),
     )
     return body
 
@@ -352,6 +354,7 @@ class Handler(BaseHTTPRequestHandler):
                 "overlay": str(schedule.overlay) if schedule.overlay else None,
                 "countdown": schedule.countdown,
                 "power_save": schedule.power_save(),
+                "version": describe(),
                 "online": self.cfg.prefs.get("online"),
                 "fetched": self.cfg.settings.get("fetchedTime"),
             }

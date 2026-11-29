@@ -14,13 +14,19 @@ on the panel at the next frame without copying anything.
     model.activate_field(field)    # 'text' tells the caller to open an editor
 """
 import os
+import shutil
 from datetime import datetime
 
+import subprocess
+
+import version
 import wifi
 from config import PRESETS
 from engine import CITY_IDS, CITY_NAMES, Schedule
 from strings import STRINGS
 from themes import THEMES
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 PRAYERS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
 
@@ -167,6 +173,10 @@ class SettingsModel:
                   panel=False),
             Field("Save a PNG of the screen", "action", lambda: "", self.dump_png,
                   panel=False),
+            # Shown on the panel too: the first thing to quote in a bug report.
+            Field("Version", "action", version.describe, lambda _v: None),
+            Field("Check for updates", "action", lambda: "", self.check_updates,
+                  panel=False),
         ]
 
         self.sections = list(zip(
@@ -286,6 +296,24 @@ class SettingsModel:
 
     def refresh_status(self):
         self.status = self.status_line()
+
+    def check_updates(self):
+        """Ask the update helper whether anything newer is upstream."""
+        for command in ("musalla-update", os.path.join(HERE, os.pardir, "tools",
+                                                       "musalla-update.sh")):
+            path = shutil.which(command) or command
+            if not os.path.exists(path):
+                continue
+            try:
+                done = subprocess.run([path, "--check"], capture_output=True,
+                                      text=True, timeout=60)
+            except (OSError, subprocess.SubprocessError) as exc:
+                self.status = "update check failed: %s" % exc
+                return
+            lines = [line for line in (done.stdout or "").splitlines() if line.strip()]
+            self.status = lines[-1] if lines else (done.stderr or "no answer").strip()
+            return
+        self.status = "musalla-update is not installed"
 
     def dump_png(self):
         import kiosk

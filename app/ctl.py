@@ -26,7 +26,8 @@ if HERE not in sys.path:
 from config import PRESETS, Config  # noqa: E402
 from engine import CITY_IDS, CITY_NAMES, Schedule  # noqa: E402
 from strings import STRINGS  # noqa: E402
-from themes import THEMES  # noqa: E402
+from themes import THEMES
+from version import describe  # noqa: E402
 
 PRAYER_KEYS = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"]
 BOOL = ("true", "yes", "on", "1")
@@ -75,6 +76,7 @@ def cmd_status(cfg):
     now = datetime.now()
     schedule = Schedule(now, cfg.settings, cfg.prefs.get("city", "dublin"),
                         cfg.prefs.get("locale", "english"), STRINGS, cfg.prefs)
+    print("version      %s" % describe())
     print("config       %s" % cfg.path)
     print("now          %s" % now.strftime("%Y-%m-%d %H:%M:%S"))
     print("city         %s   locale %s   theme %s   %s   rotation %s"

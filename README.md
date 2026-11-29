@@ -475,6 +475,31 @@ cheap and catch drift immediately.
 - Console blanking and the fbcon cursor are suppressed on every full write.
 - Power-save mode blanks the panel through `/sys/class/graphics/fb0/blank`.
 
+## Versioning and updates
+
+`VERSION` at the top of the tree is the number; `install.sh` copies it next to
+the app, so an installed box knows what it is running. It is shown in the
+panel's settings (**Version**, e.g. `0.1.0 (a1b2c3d)`), by `musalla-ctl status`,
+on the LAN page and in `/status`. The commit suffix only appears when the code
+is running from a checkout — which is how a bug report gets matched to a commit
+between releases.
+
+Updating is a git pull and a reinstall:
+
+```bash
+musalla-update --check      # is there anything newer upstream?
+sudo musalla-update         # pull + install.sh; the display restarts
+```
+
+The first run clones the repository into `/var/lib/musalla/src` (needs `git`
+and network); later runs fetch. `--branch`, `--repo` and `--src` override the
+defaults. A freshly flashed card and an updated box converge on the same tree,
+because the update runs the same installer the image build does.
+
+**Releasing:** bump `VERSION`, commit, tag `vX.Y.Z`, push the tag. Only running
+`install.sh` changes what a box reports, so the tag is what tells people what
+they have.
+
 ## Service
 
 ```bash
@@ -519,6 +544,7 @@ python3 tools/verify_settings.py          # panel: key map, every row reachable,
 python3 tools/verify_i18n.py              # labels in each locale + no missing glyphs
 python3 tools/verify_wifi.py              # scan/join against recorded nmcli/wpa_cli output
 python3 tools/verify_jumuah.py            # one sitting vs two, duplicates, overlay
+python3 tools/verify_version.py           # one version everywhere + the updater
 ```
 
 `tools/vm_smoke.sh` is the end-to-end one: it boots the arm64 VM, installs,
@@ -549,11 +575,13 @@ data/                 generated JSON (cities, themes, strings, hijri)
 fonts/                Lato, Noto Naskh Arabic, Noto Sans Bengali (OFL)
 assets/logo.png       default mark, replaceable
 systemd/              musalla, wifi-unblock, musalla-wifi-provision
-tools/                build_image.sh, musalla-wifi-provision.sh, export_from_flutter,
+tools/                build_image.sh, musalla-update.sh, musalla-wifi-provision.sh,
+                      export_from_flutter,
                       verify_parity, verify_themes, demo, verify_jumuah,
                       verify_day, verify_settings, verify_ticks, verify_i18n,
-                      verify_wifi, fb_true, uinput_keys, measure_1hz,
-                      vm_smoke.sh, vm_test.sh
+                      verify_wifi, verify_version, fb_true, uinput_keys,
+                      measure_1hz, vm_smoke.sh, vm_test.sh
+VERSION               the version an installed box reports
 install.sh            Pi installer
 docs/                 BURNING.md, BUILDING.md, USING.md, images/
 LICENSE               MIT

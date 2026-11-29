@@ -50,6 +50,7 @@ install -d -m 755 "$PREFIX" "$PREFIX/app" "$PREFIX/app/fonts" "$PREFIX/data" \
 
 echo "== 3. application =="
 install -m 644 "$SRC"/app/*.py "$PREFIX/app/"
+install -m 644 "$SRC/VERSION" "$PREFIX/VERSION"
 install -m 644 "$SRC"/app/fonts/*.ttf "$PREFIX/app/fonts/"
 install -m 644 "$SRC"/data/*.json "$PREFIX/data/"
 [ -f "$SRC/app/fonts/OFL.txt" ] && install -m 644 "$SRC/app/fonts/OFL.txt" "$PREFIX/app/fonts/"
@@ -65,6 +66,7 @@ EOF
   chmod 755 "$BIN/$name"
 done
 install -m 755 "$SRC/tools/fb_true.py" "$BIN/musalla-fb-capture"
+install -m 755 "$SRC/tools/musalla-update.sh" "$BIN/musalla-update"
 
 echo "== 4. config =="
 if [ ! -f "$CONFIG" ]; then
@@ -138,6 +140,7 @@ fi
 cat <<EOF
 
 Done.  installed into $PREFIX
+       version $(cat "$PREFIX/VERSION" 2>/dev/null || echo '?')
 
 Verify from the glass, not from the service:
     sudo musalla-fb-capture            # writes /tmp/true_screen.png
@@ -151,4 +154,5 @@ Configure:
     http://<pi-ip>:8080/           # LAN web admin
 
 Logs: journalctl -u musalla -f
+Update: sudo musalla-update          # git pull + reinstall
 EOF

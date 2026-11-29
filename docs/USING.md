@@ -87,11 +87,22 @@ unit, so edits take effect without a restart.
 ## Updating
 
 ```bash
-cd ~/musalla && git pull && sudo ./install.sh
+musalla-update --check      # anything newer upstream?
+sudo musalla-update         # pull + reinstall; the display restarts itself
 ```
 
-Or rebuild the image with [BUILDING.md](BUILDING.md) and reflash. There is no
-over-the-air updater.
+The first run clones the repository into `/var/lib/musalla/src`; later runs
+fetch. The version you are running is in the panel's settings
+(**Space → Tab ×3 → Version**), in `musalla-ctl status`, and on the LAN page —
+quote it in a bug report and the commit is known.
+
+If you prefer to do it by hand it is the same thing:
+
+```bash
+cd /var/lib/musalla/src && git pull && sudo ./install.sh
+```
+
+Or rebuild the image with [BUILDING.md](BUILDING.md) and reflash.
 
 ## When something looks wrong
 
