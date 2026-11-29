@@ -13,8 +13,10 @@ Flutter app — same cities, same tables, same jamaah/join/Jumu'ah rules, same
 Hijri calendar, same 13 themes, same multilingual overlays. Only the rendering
 stack changed.
 
-> **Repository:** [github.com/prayer-timetable/musalla](https://github.com/prayer-timetable/musalla)
-> (mirrored on GitLab). MIT.
+> **Public mirror:** [github.com/prayer-timetable/musalla](https://github.com/prayer-timetable/musalla).
+> Development happens on [GitLab](https://gitlab.com/prayer-timetable/musalla) and the
+> GitHub repository is mirrored from it automatically, so issues and merge
+> requests belong on GitLab. MIT.
 >
 > **Currently for Irish masjids only.** The timetable data is the Irish one
 > (28 cities). Everything else — themes, languages, layouts, Wi-Fi, the image
