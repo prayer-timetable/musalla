@@ -1,15 +1,47 @@
 # Musalla — prayer times for the wall
 
 A hall screen that draws straight into `/dev/fb0`: **no X, no Wayland, no
-browser, no compositor**. The timetable is the same one the
-[`prayer-times-ireland`](../prayer-times-ireland) Flutter app shows.
+browser, no compositor**.
 
 ```
 systemd → kiosk.py → /dev/fb0
 ```
 
-Same cities, same tables, same jamaah/join/Jumu'ah rules, same Hijri calendar,
-same 13 themes, same multilingual overlays. Only the rendering stack changed.
+It shows the same timetable as the
+[`prayer-times-ireland`](https://gitlab.com/prayer-timetable/prayer-times-ireland)
+Flutter app — same cities, same tables, same jamaah/join/Jumu'ah rules, same
+Hijri calendar, same 13 themes, same multilingual overlays. Only the rendering
+stack changed.
+
+> **Currently for Irish masjids only.** The timetable data is the Irish one
+> (28 cities). Everything else — themes, languages, layouts, Wi-Fi, the image
+> builder — is not Ireland-specific. [What another country needs](#currently-irish-masjids-only).
+
+## Screenshots
+
+| Portrait, 1080 × 1920 | Landscape, 1920 × 1080 |
+|---|---|
+| ![Portrait timetable](docs/images/portrait.png) | ![Landscape timetable](docs/images/landscape.png) |
+
+| A dark theme | At prayer time | Settings on the panel |
+|---|---|---|
+| ![Midnight theme](docs/images/dark.png) | ![Phones-off overlay](docs/images/overlay.png) | ![Wi-Fi settings](docs/images/settings.png) |
+
+These are the project's own output, not mock-ups: `tools/demo.py` renders the
+timetables and overlays, and the settings shot is the panel with sample networks
+in place of whatever a radio finds.
+
+## Currently: Irish masjids only
+
+`data/cities.json` carries the published tables for 28 Irish cities, and the
+engine is a port of the `prayer_timetable` package that the Flutter app uses.
+There is no data for a timetable outside Ireland yet, so the city picker only
+offers Irish cities.
+
+Adding another country is a data change, not a rendering one: a table in the
+same shape (city → month → day → the six times, with the DST shift the Irish
+data applies) plus the city in that list. The calculation only reads the table.
+A table for your city in an issue is the fastest way to get it in.
 
 ---
 
@@ -523,7 +555,7 @@ tools/                build_image.sh, musalla-wifi-provision.sh, export_from_flu
                       verify_wifi, fb_true, uinput_keys, measure_1hz,
                       vm_smoke.sh, vm_test.sh
 install.sh            Pi installer
-docs/                 BURNING.md, BUILDING.md, USING.md
+docs/                 BURNING.md, BUILDING.md, USING.md, images/
 LICENSE               MIT
 ```
 
