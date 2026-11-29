@@ -378,8 +378,11 @@ qemu-system-aarch64 -M virt -cpu max -m 2048 -smp 4 \
 
 `-device virtio-gpu-device` is tempting but lands on an ACPI virtio-mmio
 transport whose device never binds (it shows as a `virtio` device with no
-`driver` link), so `/dev/fb0` stays absent. `virtio-gpu-pci` is not built in
-every QEMU package.
+`driver` link), so `/dev/fb0` stays absent. On Arch the PCI flavour is a
+*separate* package — `qemu-hw-display-virtio-gpu` ships only the mmio device,
+`qemu-hw-display-virtio-gpu-pci` adds `virtio-gpu-pci` — and neither adds a
+local UI backend (`-display help` still lists `none`), so plan on `ramfb` or a
+remote console.
 
 The framebuffer is then a different size from the layout canvas (800x600 vs
 1080x1920), which the sink scales — including the 1 Hz band, which would
