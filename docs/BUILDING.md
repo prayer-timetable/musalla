@@ -33,6 +33,9 @@ cd musalla
 sudo ./tools/build_image.sh
 ```
 
+(The project was called `neo` until 2026-11-29; GitLab redirects the old URL,
+and nothing in the current tree uses the old name.)
+
 It fetches the latest Raspberry Pi OS Lite (arm64) image, installs musalla into it,
 and leaves:
 
