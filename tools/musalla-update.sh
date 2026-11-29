@@ -11,7 +11,7 @@
 # the same tree as a freshly flashed one.
 set -eu
 
-REPO=${MUSALLA_REPO:-https://gitlab.com/prayer-timetable/musalla.git}
+REPO=${MUSALLA_REPO:-https://github.com/prayer-timetable/musalla.git}
 SRC=${MUSALLA_SRC:-/var/lib/musalla/src}
 BRANCH=${MUSALLA_BRANCH:-main}
 INSTALLED=${MUSALLA_PREFIX:-/usr/local/lib/musalla}

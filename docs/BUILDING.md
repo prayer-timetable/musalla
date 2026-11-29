@@ -28,13 +28,14 @@ sudo apt install qemu-user-static binfmt-support
 ## Build
 
 ```bash
-git clone https://gitlab.com/prayer-timetable/musalla.git
+git clone https://github.com/prayer-timetable/musalla.git
 cd musalla
 sudo ./tools/build_image.sh
 ```
 
-(The project was called `neo` until 2026-11-29; GitLab redirects the old URL,
-and nothing in the current tree uses the old name.)
+(The project was called `neo` until 2026-11-29 and lived on GitLab before it
+moved to GitHub; both old URLs redirect, and nothing in the current tree uses
+the old name.)
 
 It fetches the latest Raspberry Pi OS Lite (arm64) image, installs musalla into it,
 and leaves:
