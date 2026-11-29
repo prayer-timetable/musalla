@@ -281,7 +281,9 @@ mount -o ro "${VLOOP}p1" "$VBOOT"
 
 MISSING=""
 want() {
-    [ -e "$1" ] || MISSING="$MISSING $1"
+    # -L as well as -e: `systemctl enable` writes an absolute symlink, which
+    # does not resolve from the image mounted at a temporary path.
+    [ -e "$1" ] || [ -L "$1" ] || MISSING="$MISSING $1"
 }
 want "$VROOT/usr/local/lib/musalla/app/kiosk.py"
 want "$VROOT/usr/local/lib/musalla/app/wifi.py"
