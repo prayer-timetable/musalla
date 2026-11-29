@@ -172,7 +172,8 @@ def header_lines(schedule, settings):
     """The organisation line over the title line.
 
     With an organisation name the title still needs to be localised — it used to
-    stay "Prayer Times" in every language.
+    stay "Prayer Times" in every language (it is a description, not a brand —
+    the corner of the screen says Musalla).
     """
     org = (settings.get("orgName") or "").strip()
     title = ui(schedule, "prayer_times")

@@ -1,11 +1,11 @@
 #!/bin/bash
-# Install the neo framebuffer display on a Raspberry Pi. Idempotent.
+# Install the musalla framebuffer display on a Raspberry Pi. Idempotent.
 #
 #   sudo ./install.sh
 #
 # After this the box boots straight into the prayer timetable: no desktop, no
 # browser, no X. Press Space on a keyboard plugged into the Pi to change
-# settings on the screen itself, or use `neo-admin` over SSH / the LAN page at
+# settings on the screen itself, or use `musalla-admin` over SSH / the LAN page at
 # http://<pi-ip>:8080/ .
 #
 # The paths can be overridden to rehearse the install into a sandbox:
@@ -14,10 +14,10 @@
 set -eu
 
 SRC=$(cd "$(dirname "$0")" && pwd)
-PREFIX=${PREFIX:-/usr/local/lib/prayer-times-neo}
+PREFIX=${PREFIX:-/usr/local/lib/musalla}
 BIN=${BIN:-/usr/local/bin}
-STATE=${STATE:-/var/lib/prayer-times-neo}
-CONFIG=${CONFIG:-/etc/prayer-times-neo/config.json}
+STATE=${STATE:-/var/lib/musalla}
+CONFIG=${CONFIG:-/etc/musalla/config.json}
 SYSTEMD=${SYSTEMD:-/etc/systemd/system}
 NO_SYSTEMD=${NO_SYSTEMD:-0}
 
@@ -55,7 +55,7 @@ install -m 644 "$SRC"/data/*.json "$PREFIX/data/"
 [ -f "$SRC/app/fonts/OFL.txt" ] && install -m 644 "$SRC/app/fonts/OFL.txt" "$PREFIX/app/fonts/"
 [ -f "$SRC/assets/logo.png" ] && install -m 644 "$SRC/assets/logo.png" "$PREFIX/assets/"
 
-for entry in "neo-ctl:ctl.py" "neo-admin:tui_admin.py"; do
+for entry in "musalla-ctl:ctl.py" "musalla-admin:tui_admin.py"; do
   name=${entry%%:*}
   script=${entry##*:}
   cat > "$BIN/$name" <<EOF
@@ -64,7 +64,7 @@ exec /usr/bin/python3 "$PREFIX/app/$script" "\$@"
 EOF
   chmod 755 "$BIN/$name"
 done
-install -m 755 "$SRC/tools/fb_true.py" "$BIN/neo-fb-capture"
+install -m 755 "$SRC/tools/fb_true.py" "$BIN/musalla-fb-capture"
 
 echo "== 4. config =="
 if [ ! -f "$CONFIG" ]; then
@@ -92,21 +92,21 @@ else
 fi
 
 echo "== 5. systemd =="
-  install -m 644 "$SRC/systemd/neo-display.service" "$SYSTEMD/neo-display.service"
-  sed -i "s#/usr/local/lib/prayer-times-neo/neo_display.py#$PREFIX/app/neo_display.py#" \
-      "$SYSTEMD/neo-display.service"
+  install -m 644 "$SRC/systemd/musalla.service" "$SYSTEMD/musalla.service"
+  sed -i "s#/usr/local/lib/musalla/kiosk.py#$PREFIX/app/kiosk.py#" \
+      "$SYSTEMD/musalla.service"
   if [ -f "$SRC/systemd/wifi-unblock.service" ]; then
     install -m 644 "$SRC/systemd/wifi-unblock.service" "$SYSTEMD/wifi-unblock.service"
     systemctl enable wifi-unblock.service 2>/dev/null && echo "  wifi-unblock enabled"
   fi
-  if [ -f "$SRC/systemd/neo-wifi-provision.service" ]; then
-    install -m 644 "$SRC/systemd/neo-wifi-provision.service" "$SYSTEMD/neo-wifi-provision.service"
-    install -m 755 "$SRC/tools/neo-wifi-provision.sh" "$BIN/neo-wifi-provision"
-    systemctl enable neo-wifi-provision.service 2>/dev/null \
+  if [ -f "$SRC/systemd/musalla-wifi-provision.service" ]; then
+    install -m 644 "$SRC/systemd/musalla-wifi-provision.service" "$SYSTEMD/musalla-wifi-provision.service"
+    install -m 755 "$SRC/tools/musalla-wifi-provision.sh" "$BIN/musalla-wifi-provision"
+    systemctl enable musalla-wifi-provision.service 2>/dev/null \
         && echo "  wifi provisioning enabled (optional)"
   fi
   systemctl daemon-reload
-  systemctl enable neo-display.service
+  systemctl enable musalla.service
 
   # Offline (an image being built) there is no PID 1 to talk to: enable only.
   if [ -d /run/systemd/system ]; then RUNNING=1; else RUNNING=0; fi
@@ -123,9 +123,9 @@ echo "== 5. systemd =="
 
   if [ "$RUNNING" = 1 ]; then
     echo "== 7. start =="
-    systemctl restart neo-display.service
+    systemctl restart musalla.service
     sleep 3
-    echo "  service: $(systemctl is-active neo-display.service)"
+    echo "  service: $(systemctl is-active musalla.service)"
     echo "  frame  : $(test -c /dev/fb0 && echo '/dev/fb0 present' || echo 'NO FRAMEBUFFER')"
     IP=$(hostname -I 2>/dev/null | awk '{print $1}')
     [ -n "${IP:-}" ] && echo "  admin  : http://$IP:8080/"
@@ -140,15 +140,15 @@ cat <<EOF
 Done.  installed into $PREFIX
 
 Verify from the glass, not from the service:
-    sudo neo-fb-capture            # writes /tmp/true_screen.png
+    sudo musalla-fb-capture            # writes /tmp/true_screen.png
     # scp it off and look at it
 
 Configure:
     Space at the panel             # settings on the screen (keyboard attached)
-    sudo neo-admin                 # SSH TUI
-    neo-ctl status                 # quick check
-    neo-ctl set orientation landscape
+    sudo musalla-admin                 # SSH TUI
+    musalla-ctl status                 # quick check
+    musalla-ctl set orientation landscape
     http://<pi-ip>:8080/           # LAN web admin
 
-Logs: journalctl -u neo-display -f
+Logs: journalctl -u musalla -f
 EOF

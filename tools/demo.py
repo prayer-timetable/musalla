@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Render a labelled tour of neo's states — no framebuffer, no root.
+"""Render a labelled tour of musalla's states — no framebuffer, no root.
 
   python3 tools/demo.py                        # today, all states
   python3 tools/demo.py --date 2026-11-27      # a Friday (Jumu'ah)
-  python3 tools/demo.py --out ../resources/neo-demo
+  python3 tools/demo.py --out ../resources/musalla-demo
 """
 import argparse
 import os
@@ -93,7 +93,7 @@ def contact_sheet(frames, path, cols=4):
         bold = ImageFont.truetype(os.path.join(APP, "fonts", "Lato-Bold.ttf"), 18)
     except OSError:
         tiny = bold = ImageFont.load_default()
-    draw.text((gap, 10), "prayer-times neo — state tour", font=bold, fill=(236, 240, 248))
+    draw.text((gap, 10), "prayer-times musalla — state tour", font=bold, fill=(236, 240, 248))
     for index, (image, caption) in enumerate(thumbs):
         row, col = divmod(index, cols)
         x = gap + col * (thumb_w + gap)
@@ -109,7 +109,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", help="config.json to use for the tour")
     ap.add_argument("--date", help="YYYY-MM-DD (default: today)")
-    ap.add_argument("--out", default="neo-demo")
+    ap.add_argument("--out", default="musalla-demo")
     ap.add_argument("--cols", type=int, default=4)
     ap.add_argument("--all-themes", action="store_true",
                     help="also render the timetable in every theme")

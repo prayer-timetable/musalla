@@ -1,5 +1,5 @@
 #!/bin/bash
-# Boot neo in a headless arm64 VM and check what the display is actually drawing.
+# Boot musalla in a headless arm64 VM and check what the display is actually drawing.
 #
 #   ./tools/vm_smoke.sh                 # Debian 13 arm64 cloud image (downloaded once)
 #   ./tools/vm_smoke.sh --image <path>  # a local qcow2
@@ -7,9 +7,9 @@
 #
 # Verifies, in order:
 #   1. the image boots with systemd and cloud-init (no X anywhere)
-#   2. install.sh installs neo and starts neo-display.service
+#   2. install.sh installs musalla and starts musalla.service
 #   3. the sink is written every second (band updates) and the frame is not blank
-#   4. neo-ctl reports a schedule and the LAN admin answers on :8080
+#   4. musalla-ctl reports a schedule and the LAN admin answers on :8080
 #   5. no tracebacks in the journal
 #
 # Host packages (Arch):  qemu-system-aarch64 edk2-aarch64 qemu-img
@@ -19,8 +19,10 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-NEO=$(cd "$HERE/.." && pwd)
-WORK=${WORK:-$HOME/neo-vm}
+MUSALLA=$(cd "$HERE/.." && pwd)
+# Tar the project directory by its real name, whatever it is called on disk.
+PROJECT=$(basename "$MUSALLA")
+WORK=${WORK:-$HOME/musalla-vm}
 IMAGE=${IMAGE:-}
 KEEP=${KEEP:-0}
 SSH_PORT=${SSH_PORT:-2222}
@@ -55,12 +57,12 @@ echo "== cloud-init seed =="
 PUB=$(cat "${SSH_KEY:-$HOME/.ssh/id_ed25519.pub}")
 cat > "$WORK/seed/user-data" <<EOF
 #cloud-config
-hostname: neo-test
+hostname: musalla-test
 manage_etc_hosts: true
 ssh_pwauth: false
 disable_root: true
 users:
-  - name: neo
+  - name: musalla
     shell: /bin/bash
     sudo: ALL=(ALL) NOPASSWD:ALL
     groups: sudo
@@ -70,7 +72,7 @@ timezone: Europe/Dublin
 package_update: true
 packages: [python3-pil, tzdata, fonts-dejavu-core, ca-certificates]
 EOF
-printf 'instance-id: neo-smoke-%s\nlocal-hostname: neo-test\n' "$(date +%s)" \
+printf 'instance-id: musalla-smoke-%s\nlocal-hostname: musalla-test\n' "$(date +%s)" \
   > "$WORK/seed/meta-data"
 
 echo "== disk =="
@@ -107,7 +109,7 @@ qemu-system-aarch64 \
 QEMU_PID=$!
 trap '[ "$KEEP" = 1 ] || { kill "$QEMU_PID" "$HTTP_PID" 2>/dev/null || true; }' EXIT
 
-SSH="ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes neo@127.0.0.1"
+SSH="ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes musalla@127.0.0.1"
 echo -n "== waiting for ssh"
 deadline=$(( $(date +%s) + BOOT_TIMEOUT ))
 until $SSH true 2>/dev/null; do
@@ -119,9 +121,10 @@ done
 echo " up"
 
 echo "== install =="
-tar -C "$NEO/.." -cf - neo | $SSH 'rm -rf ~/neo && tar -xf -'
+tar -C "$(dirname "$MUSALLA")" -cf - "$PROJECT" |
+    $SSH "rm -rf ~/$PROJECT && tar -xf -"
 $SSH 'sudo cloud-init status --wait >/dev/null 2>&1 || true'
-$SSH 'cd ~/neo && sudo ./install.sh' > "$WORK/install.log" 2>&1 || {
+$SSH "cd ~/$PROJECT && sudo ./install.sh" > "$WORK/install.log" 2>&1 || {
   tail -40 "$WORK/install.log"; exit 1
 }
 grep -E "raqm|service:|frame  :|admin" "$WORK/install.log" | sed 's/^/  /' || true
@@ -132,11 +135,11 @@ if $SSH 'test -c /dev/fb0'; then
   $SSH 'cat /sys/class/graphics/fb0/virtual_size; cat /sys/class/graphics/fb0/bits_per_pixel' \
     | sed 's/^/  /'
 else
-  SINK=/var/lib/prayer-times-neo/fb0.bin
-  $SSH 'sudo install -d /etc/systemd/system/neo-display.service.d
-    printf "[Service]\nEnvironment=NEO_FB='"$SINK"'\n" \
-      | sudo tee /etc/systemd/system/neo-display.service.d/10-fb-file.conf >/dev/null
-    sudo systemctl daemon-reload && sudo systemctl restart neo-display'
+  SINK=/var/lib/musalla/fb0.bin
+  $SSH 'sudo install -d /etc/systemd/system/musalla.service.d
+    printf "[Service]\nEnvironment=MUSALLA_FB='"$SINK"'\n" \
+      | sudo tee /etc/systemd/system/musalla.service.d/10-fb-file.conf >/dev/null
+    sudo systemctl daemon-reload && sudo systemctl restart musalla'
   sleep 4
 fi
 echo "  writing to $SINK ($($SSH "sudo stat -c %s $SINK" 2>/dev/null || echo 0) bytes)"
@@ -152,13 +155,13 @@ fi
 
 echo "== pull the frame and inspect it =="
 if [ "$SINK" = "/dev/fb0" ]; then
-  $SSH 'sudo neo-fb-capture --out /tmp/panel.png'
+  $SSH 'sudo musalla-fb-capture --out /tmp/panel.png'
   scp -q -P "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    neo@127.0.0.1:/tmp/panel.png "$WORK/panel.png"
+    musalla@127.0.0.1:/tmp/panel.png "$WORK/panel.png"
 else
   $SSH "sudo cp $SINK /tmp/raw.bin"
   scp -q -P "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    neo@127.0.0.1:/tmp/raw.bin "$WORK/raw.bin"
+    musalla@127.0.0.1:/tmp/raw.bin "$WORK/raw.bin"
 fi
 
 python3 - "$WORK" <<'PYCHECK'
@@ -199,15 +202,15 @@ echo "== Space opens the settings screen on the panel =="
 $SSH 'sudo modprobe uinput 2>/dev/null' || true
 if $SSH 'test -c /dev/uinput'; then
   TABLE_SHA=$($SSH "sudo md5sum $SINK" 2>/dev/null | cut -d' ' -f1)
-  $SSH 'sudo python3 ~/neo/tools/uinput_keys.py --delay 4 --hold-open 2 space' \
+  $SSH "sudo python3 ~/$PROJECT/tools/uinput_keys.py --delay 4 --hold-open 2 space" \
     >/dev/null 2>&1 || true
   sleep 3
-  if $SSH 'sudo journalctl -u neo-display --since "-2 min" --no-pager' \
+  if $SSH 'sudo journalctl -u musalla --since "-2 min" --no-pager' \
       | grep -q "settings open"; then
     echo "  a key press opened the settings screen"
   else
     echo "  FAIL: Space did not reach the display"
-    $SSH 'sudo journalctl -u neo-display -n 12 --no-pager' | sed 's/^/    /'
+    $SSH 'sudo journalctl -u musalla -n 12 --no-pager' | sed 's/^/    /'
   fi
   PANEL_SHA=$($SSH "sudo md5sum $SINK" 2>/dev/null | cut -d' ' -f1)
   if [ -n "$TABLE_SHA" ] && [ "$TABLE_SHA" != "$PANEL_SHA" ]; then
@@ -216,13 +219,13 @@ if $SSH 'test -c /dev/uinput'; then
     echo "  NOTE: the panel did not change (same second?)"
   fi
   if [ "$SINK" = "/dev/fb0" ]; then
-    $SSH 'sudo neo-fb-capture --out /tmp/settings.png' >/dev/null 2>&1
+    $SSH 'sudo musalla-fb-capture --out /tmp/settings.png' >/dev/null 2>&1
     scp -q -P "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-      neo@127.0.0.1:/tmp/settings.png "$WORK/panel-settings.png" 2>/dev/null || true
+      musalla@127.0.0.1:/tmp/settings.png "$WORK/panel-settings.png" 2>/dev/null || true
   fi
-  $SSH 'sudo python3 ~/neo/tools/uinput_keys.py --delay 4 space' >/dev/null 2>&1 || true
+  $SSH "sudo python3 ~/$PROJECT/tools/uinput_keys.py --delay 4 space" >/dev/null 2>&1 || true
   sleep 3
-  if $SSH 'sudo journalctl -u neo-display --since "-2 min" --no-pager' \
+  if $SSH 'sudo journalctl -u musalla --since "-2 min" --no-pager' \
       | grep -q "settings closed"; then
     echo "  and closed it again"
   else
@@ -232,23 +235,23 @@ else
   echo "  NOTE: no /dev/uinput in the guest, skipping the key test"
 fi
 
-echo "== neo-ctl and the LAN admin =="
-$SSH 'neo-ctl status' | sed 's/^/  /'
+echo "== musalla-ctl and the LAN admin =="
+$SSH 'musalla-ctl status' | sed 's/^/  /'
 curl -sS -m 20 "http://127.0.0.1:$WEB_PORT/status" | head -10 | sed 's/^/  /'
 curl -sS -m 20 -o "$WORK/preview.png" \
   -w "  preview: %{http_code} %{size_download} bytes\n" \
   "http://127.0.0.1:$WEB_PORT/preview.png"
 
 echo "== service health =="
-$SSH 'systemctl show neo-display -p NRestarts -p MemoryCurrent | sed "s/^/  /"'
-if $SSH 'sudo journalctl -u neo-display --since "-3 min" --no-pager' \
+$SSH 'systemctl show musalla -p NRestarts -p MemoryCurrent | sed "s/^/  /"'
+if $SSH 'sudo journalctl -u musalla --since "-3 min" --no-pager' \
     | grep -qiE "traceback|error"; then
   echo "  WARNING: errors in the journal:"
-  $SSH 'sudo journalctl -u neo-display -n 8 --no-pager' | sed 's/^/    /'
+  $SSH 'sudo journalctl -u musalla -n 8 --no-pager' | sed 's/^/    /'
 fi
 
 echo
 echo "PASS — panel $WORK/panel.png, preview $WORK/preview.png, logs $WORK/*.log"
 if [ "$KEEP" = "1" ]; then
-  echo "VM left running: ssh -p $SSH_PORT neo@127.0.0.1   (kill $QEMU_PID when done)"
+  echo "VM left running: ssh -p $SSH_PORT musalla@127.0.0.1   (kill $QEMU_PID when done)"
 fi

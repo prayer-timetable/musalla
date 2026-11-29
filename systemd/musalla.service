@@ -1,13 +1,13 @@
 [Unit]
-Description=Prayer Times Ireland — framebuffer display (no X, no browser)
+Description=Musalla — prayer times on the framebuffer (no X, no browser)
 After=multi-user.target network-online.target
 Wants=network-online.target
 Conflicts=getty@tty1.service
 
 [Service]
-Environment=NEO_SECONDS=1
+Environment=MUSALLA_SECONDS=1
 Type=simple
-ExecStart=/usr/bin/python3 /usr/local/lib/prayer-times-neo/neo_display.py
+ExecStart=/usr/bin/python3 /usr/local/lib/musalla/kiosk.py
 # The display owns /dev/fb0; the scheduler is not latency-critical.
 Nice=-5
 Restart=always

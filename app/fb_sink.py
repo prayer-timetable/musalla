@@ -4,15 +4,15 @@ No X, no compositor. Reading `/sys/class/graphics/fb0/{virtual_size,stride,
 bits_per_pixel}` at runtime means the same code works on a 1080p portrait panel,
 a 1920x1080 TV, and a 16bpp fbdev emulation.
 
-`NEO_FB` overrides the device (a regular file is fine, which is how the VM tests
-run without a real panel). `NEO_ROTATION` / the `rotation` setting rotates in
+`MUSALLA_FB` overrides the device (a regular file is fine, which is how the VM tests
+run without a real panel). `MUSALLA_ROTATION` / the `rotation` setting rotates in
 memory, so a TV mounted sideways can show the portrait layout with no xrandr.
 """
 import os
 
 from PIL import Image
 
-FB = os.environ.get("NEO_FB", "/dev/fb0")
+FB = os.environ.get("MUSALLA_FB", "/dev/fb0")
 SYSFS = "/sys/class/graphics/fb0"
 
 SUPPORTED_BPP = (16, 32)
@@ -122,7 +122,7 @@ class Framebuffer:
             # has no fbdev emulation, and creating a regular file there hides
             # the failure (and fills /dev with 8 MB of pixels).
             raise FileNotFoundError(
-                "%s does not exist; enable fbdev or set NEO_FB to a file" % self.device)
+                "%s does not exist; enable fbdev or set MUSALLA_FB to a file" % self.device)
         mode = "r+b" if exists else "wb"
         with open(self.device, mode) as fh:
             if offset:

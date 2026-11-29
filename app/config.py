@@ -11,8 +11,8 @@ import threading
 import time
 import urllib.request
 
-ETC_PATH = "/etc/prayer-times-neo/config.json"
-USER_PATH = os.path.expanduser("~/.config/prayer-times-neo/config.json")
+ETC_PATH = "/etc/musalla/config.json"
+USER_PATH = os.path.expanduser("~/.config/musalla/config.json")
 
 DEFAULT_PREFS = {
     "theme": 0,
@@ -62,11 +62,11 @@ PRESETS = [
 def _pick_path():
     """Prefer the installed system config, then a per-user one.
 
-    Ordering matters: `neo-display` runs as root and therefore reads
-    /etc/prayer-times-neo/config.json, so a plain user's `neo-ctl` must not
+    Ordering matters: `musalla` runs as root and therefore reads
+    /etc/musalla/config.json, so a plain user's `musalla-ctl` must not
     silently create a second config under $HOME and edit that instead.
     """
-    env = os.environ.get("NEO_CONFIG")
+    env = os.environ.get("MUSALLA_CONFIG")
     if env:
         return env
     if os.path.exists(ETC_PATH):
@@ -84,7 +84,7 @@ def _pick_path():
             return candidate
         except OSError:
             continue
-    raise SystemExit("no writable config directory; set NEO_CONFIG")
+    raise SystemExit("no writable config directory; set MUSALLA_CONFIG")
 
 
 def _list_of_pairs(raw, default):
@@ -143,7 +143,7 @@ def settings_from_api(payload):
 
 class Config:
     def __init__(self, path=None):
-        self.path = path or os.environ.get("NEO_CONFIG") or _pick_path()
+        self.path = path or os.environ.get("MUSALLA_CONFIG") or _pick_path()
         self._lock = threading.Lock()
         self.data = {"prefs": dict(DEFAULT_PREFS), "settings": dict(DEFAULT_SETTINGS)}
         self.mtime = 0.0
@@ -198,7 +198,7 @@ class Config:
             handle, temp = tempfile.mkstemp(dir=folder, prefix=".config-", suffix=".json")
         except PermissionError:
             raise SystemExit(
-                "%s is not writable by %s; run with sudo (or set NEO_CONFIG)"
+                "%s is not writable by %s; run with sudo (or set MUSALLA_CONFIG)"
                 % (self.path, os.environ.get("USER", "this user")))
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as fh:
@@ -260,7 +260,7 @@ class Config:
             return "too soon (last fetch %s)" % last
 
         url = self.prefs.get("url") or "http://127.0.0.1/"
-        request = urllib.request.Request(url, headers={"User-Agent": "prayer-times-neo/1.0"})
+        request = urllib.request.Request(url, headers={"User-Agent": "musalla/1.0"})
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))

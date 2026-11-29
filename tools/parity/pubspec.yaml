@@ -1,5 +1,5 @@
-name: neo_parity
-description: Cross-check neo's Python engine against prayer_timetable.
+name: musalla_parity
+description: Cross-check musalla's Python engine against prayer_timetable.
 publish_to: none
 environment:
   sdk: ">=3.10.0 <4.0.0"

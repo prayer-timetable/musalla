@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.join(HERE, "..", "app")
 sys.path.insert(0, APP)
 
-import neo_display  # noqa: E402
+import kiosk  # noqa: E402
 from config import Config  # noqa: E402
 
 
@@ -27,10 +27,10 @@ def main():
     args = ap.parse_args()
 
     cfg = Config(args.config)
-    layout, size = neo_display.layout_for(cfg)
+    layout, size = kiosk.layout_for(cfg)
     when = datetime(2026, 11, 27, 14, 30)
 
-    schedule, state, image = neo_display.frame(cfg, when, size, layout)
+    schedule, state, image = kiosk.frame(cfg, when, size, layout)
     print("layout %s %dx%d, state %s" % (layout, size[0], size[1], state))
 
     start_cpu = resource.getrusage(resource.RUSAGE_SELF)
@@ -42,11 +42,11 @@ def main():
     for tick in range(args.seconds):
         moment = when + timedelta(seconds=tick)
         mark = time.perf_counter()
-        neo_display.frame(cfg, moment, size, layout)
+        kiosk.frame(cfg, moment, size, layout)
         full_ms.append((time.perf_counter() - mark) * 1000)
 
         mark = time.perf_counter()
-        _, (band, rect) = neo_display.band_frame(cfg, moment, layout)
+        _, (band, rect) = kiosk.band_frame(cfg, moment, layout)
         band_ms.append((time.perf_counter() - mark) * 1000)
         band_bytes += band.width * band.height * 4
 

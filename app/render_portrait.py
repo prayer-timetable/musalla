@@ -196,7 +196,7 @@ def _footer(draw, schedule, palette):
     today = terms["today"].capitalize()
     text(draw, (MARGIN, 1830), "%s @ %s" % (today, schedule.city_name.capitalize()),
          font(font_for(schedule.locale), 26), palette["muted"])
-    right = "Prayer Times Ireland"
+    right = "Musalla"
     width, _ = measure(draw, right, font("Lato-Regular", 24))
     text(draw, (W - MARGIN - width, 1832), right, font("Lato-Regular", 24), palette["muted"])
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Prayer Times Ireland — headless framebuffer display (no X, no browser).
+"""Musalla — the headless framebuffer display (no X, no browser).
 
-  neo-display.py                      run forever (systemd)
-  neo-display.py --once               render one frame and exit
-  neo-display.py --render-at 2026-11-27T12:50 --out /tmp/frame.png
-  neo-display.py --dump               print the day's timetable and next/prev
-  neo-display.py --dry-run            loop, but report redraws instead of writing
-  neo-display.py --settings --out x.png --keys down,right
+  kiosk.py                      run forever (systemd)
+  kiosk.py --once               render one frame and exit
+  kiosk.py --render-at 2026-11-27T12:50 --out /tmp/frame.png
+  kiosk.py --dump               print the day's timetable and next/prev
+  kiosk.py --dry-run            loop, but report redraws instead of writing
+  kiosk.py --settings --out x.png --keys down,right
                                       the on-panel settings screen (Space opens it)
 
 The timetable logic lives in `engine.py` (a port of prayer_timetable's map mode

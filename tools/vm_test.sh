@@ -1,5 +1,5 @@
 #!/bin/bash
-# Headless VM rehearsal: boot a Debian/Raspberry-Pi-OS-like guest, install neo,
+# Headless VM rehearsal: boot a Debian/Raspberry-Pi-OS-like guest, install musalla,
 # and capture what its framebuffer actually shows.
 #
 #   sudo pacman -S qemu-system-aarch64 qemu-full   # or qemu-system-arm on Debian
@@ -13,7 +13,7 @@ set -eu
 IMAGE=${1:-}
 PORT_SSH=${PORT_SSH:-2222}
 PORT_WEB=${PORT_WEB:-8080}
-WORK=${WORK:-$HOME/neo-vm}
+WORK=${WORK:-$HOME/musalla-vm}
 
 if [ -z "$IMAGE" ]; then
   echo "usage: $0 <raspios-lite-arm64.img>"
@@ -33,7 +33,7 @@ for tool in qemu-system-aarch64 qemu-img; do
 done
 
 mkdir -p "$WORK"
-DISK="$WORK/neo-test.qcow2"
+DISK="$WORK/musalla-test.qcow2"
 [ -f "$DISK" ] || qemu-img create -f qcow2 -F raw -b "$(realpath "$IMAGE")" "$DISK" 20G
 
 echo "booting $DISK"
@@ -41,9 +41,9 @@ echo "  ssh   -p $PORT_SSH pi@127.0.0.1   (default Raspberry Pi OS password)"
 echo "  admin http://127.0.0.1:$PORT_WEB/"
 echo
 echo "Inside the guest:"
-echo "  scp -P $PORT_SSH -r neo pi@127.0.0.1:~/"
-echo "  ssh -p $PORT_SSH pi@127.0.0.1 'cd ~/neo && sudo ./install.sh'"
-echo "  ssh -p $PORT_SSH pi@127.0.0.1 'sudo neo-fb-capture && cat /tmp/true_screen.png' > $WORK/panel.png"
+echo "  scp -P $PORT_SSH -r musalla pi@127.0.0.1:~/"
+echo "  ssh -p $PORT_SSH pi@127.0.0.1 'cd ~/musalla && sudo ./install.sh'"
+echo "  ssh -p $PORT_SSH pi@127.0.0.1 'sudo musalla-fb-capture && cat /tmp/true_screen.png' > $WORK/panel.png"
 echo
 
 exec qemu-system-aarch64 \

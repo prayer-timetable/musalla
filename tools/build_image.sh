@@ -1,9 +1,9 @@
 #!/bin/bash
-# Build a ready-to-burn Raspberry Pi SD-card image with neo installed.
+# Build a ready-to-burn Raspberry Pi SD-card image with musalla installed.
 #
 #   sudo ./tools/build_image.sh                      # latest Pi OS Lite arm64
 #   sudo ./tools/build_image.sh --base 2026-10-06-raspios-trixie-arm64-lite.img.xz
-#   sudo ./tools/build_image.sh --out /tmp/neo-pi.img.zip --password 'change me'
+#   sudo ./tools/build_image.sh --out /tmp/musalla-pi.img.zip --password 'change me'
 #
 # It writes the same thing the installer does, plus the bits an unattended box
 # needs: a user, SSH (with your key), hostname, no console blanking, Wi-Fi power
@@ -15,15 +15,15 @@
 set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")/.." && pwd)
-WORK=${WORK:-/var/tmp/neo-image}
+WORK=${WORK:-/var/tmp/musalla-image}
 BASE=${BASE:-}
-OUT=${OUT:-$SRC/../resources/neo-image/neo-pi.img.zip}
-USERNAME=${NEO_USER:-pi}
-PASSWORD=${NEO_PASSWORD:-prayer}
-HOSTNAME_=${NEO_HOSTNAME:-prayer}
-COUNTRY=${NEO_COUNTRY:-IE}
+OUT=${OUT:-$SRC/../resources/musalla-image/musalla-pi.img.zip}
+USERNAME=${MUSALLA_USER:-pi}
+PASSWORD=${MUSALLA_PASSWORD:-prayer}
+HOSTNAME_=${MUSALLA_HOSTNAME:-musalla}
+COUNTRY=${MUSALLA_COUNTRY:-IE}
 # Password login is the shipped way in; a key is opt-in with --ssh-key.
-SSH_KEY=${NEO_SSH_KEY:-}
+SSH_KEY=${MUSALLA_SSH_KEY:-}
 SHRINK=${SHRINK:-0}
 
 say() { printf '\n== %s\n' "$*"; }
@@ -54,7 +54,7 @@ done
 mkdir -p "$WORK" "$(dirname "$OUT")"
 cd "$WORK"
 
-IMG=$WORK/neo-pi.img
+IMG=$WORK/musalla-pi.img
 BOOT=$WORK/boot
 ROOT=$WORK/root
 LOOP=""
@@ -158,17 +158,17 @@ mount --rbind --make-rslave /dev "$ROOT/dev"
 say "the image is $(du -h "$IMG" | cut -f1), root $(df -h "$ROOT" | awk 'NR==2{print $2}')"
 
 # ------------------------------------------------------------------ provisioning
-say "copying neo in and running the installer (this is the slow part)"
-rm -rf "$ROOT/opt/neo-build"
-mkdir -p "$ROOT/opt/neo-build"
+say "copying musalla in and running the installer (this is the slow part)"
+rm -rf "$ROOT/opt/musalla-build"
+mkdir -p "$ROOT/opt/musalla-build"
 tar -C "$SRC" -cf - --exclude .git --exclude __pycache__ . |
-    tar -C "$ROOT/opt/neo-build" -xf -
+    tar -C "$ROOT/opt/musalla-build" -xf -
 cp /etc/resolv.conf "$ROOT/etc/resolv.conf"
 
 chroot "$ROOT" /bin/bash -c '
     set -e
     export DEBIAN_FRONTEND=noninteractive
-    cd /opt/neo-build
+    cd /opt/musalla-build
     ./install.sh
 '
 
@@ -197,8 +197,8 @@ fi
 # Say it explicitly rather than relying on the sshd default, which a later
 # drop-in could change: the box is administered with user/password on the LAN.
 install -d -m 755 "$ROOT/etc/ssh/sshd_config.d"
-cat > "$ROOT/etc/ssh/sshd_config.d/10-neo.conf" <<'EOF'
-# neo ships user/password for the LAN. Once you have your own key in
+cat > "$ROOT/etc/ssh/sshd_config.d/10-musalla.conf" <<'EOF'
+# musalla ships user/password for the LAN. Once you have your own key in
 # ~/.ssh/authorized_keys, set PasswordAuthentication to no.
 PasswordAuthentication yes
 EOF
@@ -212,7 +212,7 @@ chroot "$ROOT" systemctl enable ssh >/dev/null 2>&1 || true
 # Wi-Fi: regulatory domain, no power saving (a hall screen is always up).
 chroot "$ROOT" /bin/bash -c "raspi-config nonint do_wifi_country '$COUNTRY'" \
     >/dev/null 2>&1 || true
-cat > "$ROOT/etc/NetworkManager/conf.d/99-neo.conf" <<'EOF'
+cat > "$ROOT/etc/NetworkManager/conf.d/99-musalla.conf" <<'EOF'
 # Always-on display: do not let the radio sleep.
 [connection]
 wifi.powersave = 2
@@ -224,15 +224,15 @@ if [ -f "$CMDLINE" ] && ! grep -q 'consoleblank=0' "$CMDLINE"; then
     sed -i '1 s/$/ consoleblank=0/' "$CMDLINE"
 fi
 if [ -f "$BOOT/config.txt" ] && ! grep -q '^disable_splash=1' "$BOOT/config.txt"; then
-    printf '\n# neo kiosk\ndisable_splash=1\nboot_delay=0\n' >> "$BOOT/config.txt"
+    printf '\n# musalla kiosk\ndisable_splash=1\nboot_delay=0\n' >> "$BOOT/config.txt"
 fi
 
 # A template for the headless Wi-Fi file, next to the boot partition's own
-# files. Copy it to neo-wifi.txt and edit it on any PC before first boot.
-cat > "$BOOT/neo-wifi.txt.example" <<'EOF'
-# Rename this file to neo-wifi.txt to have the first boot join this network.
+# files. Copy it to musalla-wifi.txt and edit it on any PC before first boot.
+cat > "$BOOT/musalla-wifi.txt.example" <<'EOF'
+# Rename this file to musalla-wifi.txt to have the first boot join this network.
 # Works with a screen and no keyboard; the panel can also do it later
-# (Space -> Tab x4) or you can use neo-admin over SSH.
+# (Space -> Tab x4) or you can use musalla-admin over SSH.
 ssid=MasjidGuest
 password=
 EOF
@@ -241,7 +241,7 @@ EOF
 chroot "$ROOT" /bin/bash -c 'rm -f /etc/ssh/ssh_host_*; : > /etc/machine-id' || true
 
 say "cleaning up"
-rm -rf "$ROOT/opt/neo-build" "$ROOT/var/lib/apt/lists/"*
+rm -rf "$ROOT/opt/musalla-build" "$ROOT/var/lib/apt/lists/"*
 chroot "$ROOT" apt-get clean >/dev/null 2>&1 || true
 
 if [ "$SHRINK" = 1 ]; then
@@ -283,32 +283,32 @@ MISSING=""
 want() {
     [ -e "$1" ] || MISSING="$MISSING $1"
 }
-want "$VROOT/usr/local/lib/prayer-times-neo/app/neo_display.py"
-want "$VROOT/usr/local/lib/prayer-times-neo/app/wifi.py"
-want "$VROOT/usr/local/lib/prayer-times-neo/app/fonts/Lato-Black.ttf"
-want "$VROOT/usr/local/bin/neo-ctl"
-want "$VROOT/usr/local/bin/neo-admin"
-want "$VROOT/usr/local/bin/neo-wifi-provision"
-want "$VROOT/etc/systemd/system/neo-display.service"
-want "$VROOT/etc/systemd/system/neo-wifi-provision.service"
-want "$VROOT/etc/systemd/system/multi-user.target.wants/neo-display.service"
-want "$VROOT/etc/prayer-times-neo/config.json"
-want "$VROOT/etc/NetworkManager/conf.d/99-neo.conf"
-want "$VROOT/etc/ssh/sshd_config.d/10-neo.conf"
+want "$VROOT/usr/local/lib/musalla/app/kiosk.py"
+want "$VROOT/usr/local/lib/musalla/app/wifi.py"
+want "$VROOT/usr/local/lib/musalla/app/fonts/Lato-Black.ttf"
+want "$VROOT/usr/local/bin/musalla-ctl"
+want "$VROOT/usr/local/bin/musalla-admin"
+want "$VROOT/usr/local/bin/musalla-wifi-provision"
+want "$VROOT/etc/systemd/system/musalla.service"
+want "$VROOT/etc/systemd/system/musalla-wifi-provision.service"
+want "$VROOT/etc/systemd/system/multi-user.target.wants/musalla.service"
+want "$VROOT/etc/musalla/config.json"
+want "$VROOT/etc/NetworkManager/conf.d/99-musalla.conf"
+want "$VROOT/etc/ssh/sshd_config.d/10-musalla.conf"
 [ -n "$SSH_KEY" ] && want "$VROOT/home/$USERNAME/.ssh/authorized_keys"
 grep -q "^$USERNAME:" "$VROOT/etc/passwd" || MISSING="$MISSING passwd:$USERNAME"
 [ "$(cat "$VROOT/etc/hostname")" = "$HOSTNAME_" ] || MISSING="$MISSING hostname"
 grep -q consoleblank=0 "$VBOOT/cmdline.txt" || MISSING="$MISSING consoleblank"
 grep -q disable_splash=1 "$VBOOT/config.txt" || MISSING="$MISSING disable_splash"
 want "$VBOOT/ssh"
-want "$VBOOT/neo-wifi.txt.example"
+want "$VBOOT/musalla-wifi.txt.example"
 [ -x "$VROOT/usr/bin/python3" ] || MISSING="$MISSING python3"
 
 verify_cleanup
 trap - EXIT
 assert_clean
 [ -z "$MISSING" ] || die "the image is missing:$MISSING"
-echo "  everything neo needs is in the image"
+echo "  everything musalla needs is in the image"
 
 # ------------------------------------------------------------------- compressing
 say "compressing (this takes a while under emulation)"
@@ -325,5 +325,5 @@ printf '  sha256: %s\n' "$(cut -d' ' -f1 "$OUT.sha256")"
 printf '  user  : %s  password: %s\n' "$USERNAME" "$PASSWORD"
 printf '\n  Burn it:\n    Raspberry Pi Imager → "Use custom" → %s\n' "$OUT"
 printf '    or: xz -dc %s | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync\n' "$OUT"
-printf '\n  Wi-Fi without a keyboard: put neo-wifi.txt (ssid=/password=) on the\n'
+printf '\n  Wi-Fi without a keyboard: put musalla-wifi.txt (ssid=/password=) on the\n'
 printf '  boot partition before first boot.\n'

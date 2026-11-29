@@ -313,7 +313,7 @@ def _connect_nmcli(ssid, password, timeout):
         # nmcli prints a banner line first; the useful line is the last one.
         message = message.splitlines()[-1]
         if "authorized" in message.lower():
-            message = ("not authorized — run neo-admin with sudo, or add this "
+            message = ("not authorized — run musalla-admin with sudo, or add this "
                        "user to the netdev group")
         return "failed: %s" % message
     address = _ip4(_wifi_interface())

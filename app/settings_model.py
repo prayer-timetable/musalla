@@ -1,6 +1,6 @@
 """The settings themselves, independent of how they are shown.
 
-`neo-admin` (curses over SSH), the on-panel settings screen (`settings_panel.py`)
+`musalla-admin` (curses over SSH), the on-panel settings screen (`settings_panel.py`)
 and the LAN form (`web_admin.py`) all edit the same fields. This module is the
 one place that knows what those fields are and how a change is applied, so the
 three surfaces cannot drift apart.
@@ -154,7 +154,7 @@ class SettingsModel:
         theme_fields += [
             Field("Organisation name", "text", p("orgName"), setp("orgName")),
             Field("Logo", "action",
-                  lambda: "replace ~/.config/prayer-times-neo/logo.png",
+                  lambda: "replace ~/.config/musalla/logo.png",
                   self.show_logo, panel=False),
         ]
 
@@ -273,8 +273,8 @@ class SettingsModel:
 
     def show_logo(self):
         self.status = ("logo is read from %s on the display host"
-                       % os.environ.get("NEO_LOGO",
-                                        "/var/lib/prayer-times-neo/logo.png"))
+                       % os.environ.get("MUSALLA_LOGO",
+                                        "/var/lib/musalla/logo.png"))
 
     def status_line(self):
         now = datetime.now()
@@ -288,11 +288,11 @@ class SettingsModel:
         self.status = self.status_line()
 
     def dump_png(self):
-        import neo_display
-        layout, size = neo_display.layout_for(self.cfg)
-        _, state, image = neo_display.frame(self.cfg, neo_display.now_dublin(),
+        import kiosk
+        layout, size = kiosk.layout_for(self.cfg)
+        _, state, image = kiosk.frame(self.cfg, kiosk.now_dublin(),
                                             size, layout)
-        path = "/tmp/neo-screen.png"
+        path = "/tmp/musalla-screen.png"
         image.convert("RGB").save(path)
         self.status = "wrote %s (%s)" % (path, state)
 

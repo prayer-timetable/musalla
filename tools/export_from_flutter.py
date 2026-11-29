@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export prayer-times-ireland data into neo's JSON files.
+"""Export prayer-times-ireland data into musalla's JSON files.
 
 Everything the display needs is generated from the Flutter sources so the
 Python edition can never drift from the app:

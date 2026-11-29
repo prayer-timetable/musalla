@@ -142,7 +142,7 @@ def main():
           s.prayers[1].prayer_time.date() == datetime(2026, 11, 29).date())
 
     # ------------------------------------------------- the closing rule on the table
-    cfg = Config(os.path.join(HERE, "..", "..", "resources", "neo-demo",
+    cfg = Config(os.path.join(HERE, "..", "..", "resources", "musalla-demo",
                               "demo-config.json"))
     when = datetime(2026, 11, 27, 20, 15)
     s = schedule_at(when)

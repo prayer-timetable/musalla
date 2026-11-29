@@ -82,7 +82,7 @@ def main():
         fcntl.ioctl(fd, UI_SET_KEYBIT, code)
 
     # uinput_user_dev: name[80], input_id, ff_effects_max, absmax/min/fuzz/flat
-    setup = struct.pack("80sHHHHI", b"neo-test-keyboard", 0x03, 0x1234, 0x5678,
+    setup = struct.pack("80sHHHHI", b"musalla-test-keyboard", 0x03, 0x1234, 0x5678,
                         1, 0)
     setup += b"\0" * (4 * 64 * 4)
     os.write(fd, setup)

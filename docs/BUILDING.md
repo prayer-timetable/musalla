@@ -28,16 +28,16 @@ sudo apt install qemu-user-static binfmt-support
 ## Build
 
 ```bash
-git clone https://gitlab.com/prayer-timetable/neo.git
-cd neo
+git clone https://gitlab.com/prayer-timetable/musalla.git
+cd musalla
 sudo ./tools/build_image.sh
 ```
 
-It fetches the latest Raspberry Pi OS Lite (arm64) image, installs neo into it,
+It fetches the latest Raspberry Pi OS Lite (arm64) image, installs musalla into it,
 and leaves:
 
 ```
-  image : ../resources/neo-image/neo-pi.img.zip     (~950 MB)
+  image : ../resources/musalla-image/musalla-pi.img.zip     (~950 MB)
   sha256: ...
   user  : pi  password: prayer
 ```
@@ -47,7 +47,7 @@ Options (all optional):
 | | |
 |---|---|
 | `--base FILE.img.xz` | use an image you already downloaded instead of fetching |
-| `--out FILE` | where to write it (`.zip` or `.img.xz`); default `resources/neo-image/neo-pi.img.zip` |
+| `--out FILE` | where to write it (`.zip` or `.img.xz`); default `resources/musalla-image/musalla-pi.img.zip` |
 | `--user NAME` | account name, default `pi` |
 | `--password PASS` | account password, default `prayer` |
 | `--hostname NAME` | default `prayer` |
@@ -55,7 +55,7 @@ Options (all optional):
 | `--ssh-key FILE` | install a public key (key + password login) |
 | `--no-ssh-key` | explicit: password only (the default) |
 | `--shrink` | shrink the root filesystem (smaller download, slower build) |
-| `--work DIR` | scratch directory, default `/var/tmp/neo-image` |
+| `--work DIR` | scratch directory, default `/var/tmp/musalla-image` |
 
 Example — your own credentials and country, reusing a downloaded image:
 
@@ -69,12 +69,12 @@ sudo ./tools/build_image.sh \
 
 | | |
 |---|---|
-| display | `neo-display.service` enabled, getty/lightdm/display-manager disabled, `multi-user.target` |
+| display | `musalla.service` enabled, getty/lightdm/display-manager disabled, `multi-user.target` |
 | user | created with `sudo`, `netdev`, `input`, video/audio groups |
-| SSH | enabled; password login written explicitly in `/etc/ssh/sshd_config.d/10-neo.conf` |
+| SSH | enabled; password login written explicitly in `/etc/ssh/sshd_config.d/10-musalla.conf` |
 | Wi-Fi | regulatory domain set, `wifi.powersave = 2` (a wall screen never sleeps the radio) |
 | console | `consoleblank=0`, `disable_splash=1`, `boot_delay=0` |
-| first boot | fresh `machine-id` and SSH host keys; `neo-wifi.txt.example` on the boot partition |
+| first boot | fresh `machine-id` and SSH host keys; `musalla-wifi.txt.example` on the boot partition |
 
 It finishes by mounting **its own output** read-only and checking the app, the
 fonts, the config, the user, the units and the boot tweaks are in it. A build

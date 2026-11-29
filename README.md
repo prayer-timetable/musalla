@@ -1,10 +1,11 @@
-# Prayer Times Ireland — `neo` (framebuffer edition)
+# Musalla — prayer times for the wall
 
-The same app as [`prayer-times-ireland`](../prayer-times-ireland), drawing
-straight into `/dev/fb0`: **no X, no Wayland, no browser, no compositor**.
+A hall screen that draws straight into `/dev/fb0`: **no X, no Wayland, no
+browser, no compositor**. The timetable is the same one the
+[`prayer-times-ireland`](../prayer-times-ireland) Flutter app shows.
 
 ```
-systemd → neo-display.py → /dev/fb0
+systemd → kiosk.py → /dev/fb0
 ```
 
 Same cities, same tables, same jamaah/join/Jumu'ah rules, same Hijri calendar,
@@ -14,16 +15,16 @@ same 13 themes, same multilingual overlays. Only the rendering stack changed.
 
 ## What it is
 
-| | prayer-times-ireland (Flutter) | neo (this) |
+| | prayer-times-ireland (Flutter) | musalla (this) |
 |---|---|---|
 | Stack | Flutter + GTK on X/Wayland | Python 3 + Pillow → `/dev/fb0` |
 | RAM | ~300 MB+ | ~50 MB |
 | Boot | desktop session | `multi-user.target`, ~15 s |
-| Input | mouse/keyboard | a keyboard at the panel (Space), SSH (TUI), LAN web page, `neo-ctl` |
+| Input | mouse/keyboard | a keyboard at the panel (Space), SSH (TUI), LAN web page, `musalla-ctl` |
 | Timetable | `prayer_timetable` Dart | ported 1:1, verified against Dart |
 
 **One deliberate departure:** after the last prayer the app replaces the whole
-table with tomorrow's times. neo keeps **today's rows until midnight** — a hall
+table with tomorrow's times. musalla keeps **today's rows until midnight** — a hall
 screen should not swap every row the moment Isha passes — and moves on just the
 prayer being counted down to: the **first row becomes tomorrow's Fajr**, tagged
 `TOMORROW` and marked as next, so the table and the `NEXT` block always carry the
@@ -32,7 +33,7 @@ else (times, names, Jumu'ah, overlays) matches; `tools/verify_day.py` pins the
 boundary.
 
 **Proof of parity:** `tools/verify_parity.py` runs the Dart library the Flutter
-app uses and neo's engine over the same matrix — 28 cities × 8 dates (both DST
+app uses and musalla's engine over the same matrix — 28 cities × 8 dates (both DST
 changes, a leap day, a Friday, both solstices) × 4 setting sets — and diffs
 every time:
 
@@ -56,34 +57,34 @@ Three ways in, all documented as they are used:
 
 ```bash
 # build a card image on a Linux box (root: it mounts a disk image)
-sudo ./tools/build_image.sh             # -> resources/neo-image/neo-pi.img.zip
+sudo ./tools/build_image.sh             # -> resources/musalla-image/musalla-pi.img.zip
 
 # or flash the zip straight away
-unzip -p neo-pi.img.zip | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+unzip -p musalla-pi.img.zip | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 First boot takes 2–3 minutes (the filesystem is expanded), then the timetable
 appears; `pi` / `prayer` over SSH, change it with `passwd`. With no keyboard,
-put `neo-wifi.txt` (`ssid=` / `password=`) on the card's boot partition before
+put `musalla-wifi.txt` (`ssid=` / `password=`) on the card's boot partition before
 the first boot and it joins by itself.
 
 ### Install on an existing Pi
 
 ```bash
-scp -r neo pi@<host>:~/
-ssh pi@<host> 'cd ~/neo && sudo ./install.sh'
+scp -r musalla pi@<host>:~/
+ssh pi@<host> 'cd ~/musalla && sudo ./install.sh'
 ```
 
 The installer:
 
 1. checks `python3` + Pillow (installs `python3-pil fonts-dejavu-core tzdata`
    only if missing) and reports whether Pillow has `raqm` (Arabic shaping)
-2. installs the app to `/usr/local/lib/prayer-times-neo`, plus `neo-ctl`,
-   `neo-admin`, `neo-fb-capture` and `neo-wifi-provision` in `/usr/local/bin`
-3. writes a default `/etc/prayer-times-neo/config.json` (never overwrites one)
+2. installs the app to `/usr/local/lib/musalla`, plus `musalla-ctl`,
+   `musalla-admin`, `musalla-fb-capture` and `musalla-wifi-provision` in `/usr/local/bin`
+3. writes a default `/etc/musalla/config.json` (never overwrites one)
 4. reports which Wi-Fi backend it found (`nmcli`, `wpa_cli`, or neither)
-5. enables `neo-display.service`, `wifi-unblock.service` and the optional
-   `neo-wifi-provision.service` (the `neo-wifi.txt` on the boot partition)
+5. enables `musalla.service`, `wifi-unblock.service` and the optional
+   `musalla-wifi-provision.service` (the `musalla-wifi.txt` on the boot partition)
 6. disables `lightdm`, `display-manager`, `getty@tty1`; sets `multi-user.target`
 7. starts the display and prints the LAN admin URL — on a booted system; when
    run inside an image being built it only enables the units
@@ -91,14 +92,14 @@ The installer:
 Verify **from the glass**, not from the service:
 
 ```bash
-sudo neo-fb-capture                 # stride- and rotation-aware -> /tmp/true_screen.png
+sudo musalla-fb-capture                 # stride- and rotation-aware -> /tmp/true_screen.png
 scp pi@<host>:/tmp/true_screen.png .
 ```
 
 ### Then
 
-[USING.md](docs/USING.md) covers the panel (Space), the LAN page, `neo-admin`,
-`neo-ctl`, Wi-Fi and updates.
+[USING.md](docs/USING.md) covers the panel (Space), the LAN page, `musalla-admin`,
+`musalla-ctl`, Wi-Fi and updates.
 
 ## Layouts
 
@@ -164,7 +165,7 @@ Bosnian and Arabic. What changes with the language:
 | footer | Today @ Dublin | Danas @ Dublin | اليوم @ Dublin |
 | overlays | Prayer will begin after: | Namaz će početi za: | ستبدأ الصلاة بعد: |
 
-The settings screen itself (panel and `neo-admin`) stays in English: it is the
+The settings screen itself (panel and `musalla-admin`) stays in English: it is the
 admin surface, and translating forty field labels is a different job from the
 timetable on the wall. The words above are the display.
 
@@ -193,7 +194,7 @@ Arabic, Urdu and Bengali are shaped with HarfBuzz/FriBidi through Pillow's
 
 ## Configure
 
-Four front ends, one `/etc/prayer-times-neo/config.json`, picked up by the
+Four front ends, one `/etc/musalla/config.json`, picked up by the
 display within a second. The field list itself lives in one place
 (`app/settings_model.py`), so the panel and the SSH TUI cannot disagree.
 
@@ -219,7 +220,7 @@ the next frame shows it.
 The display reads the keyboard straight from `/dev/input/event*` (evdev) —
 there is no terminal and no X. Mice, power buttons and other EV_KEY devices are
 ignored: only a device that reports KEY_SPACE counts as a keyboard.
-`journalctl -u neo-display` logs `keyboard: <name> (/dev/input/eventN)` at
+`journalctl -u musalla` logs `keyboard: <name> (/dev/input/eventN)` at
 start-up, or `none attached`.
 
 Running the display as a non-root user needs that user in the `input` group:
@@ -228,7 +229,7 @@ Running the display as a non-root user needs that user in the `input` group:
 sudo usermod -aG input "$USER"      # then log out and back in
 ```
 
-### `neo-admin` (SSH TUI)
+### `musalla-admin` (SSH TUI)
 
 ```
 1 Prayer & Screen   2 City   3 Theme & Branding   4 Locale & System   5 Wi-Fi
@@ -246,7 +247,7 @@ just `Jummuah`** (no number); two distinct times become `Jummuah 1` and
 screen never shows two rows for the same minute. `tools/verify_jumuah.py`
 covers the four combinations and the in-progress overlay.
 
-### Wi-Fi (the panel, or `neo-admin` → `5`)
+### Wi-Fi (the panel, or `musalla-admin` → `5`)
 
 The box does not assume a wired LAN. On the panel, **Space → Tab ×4** lands on
 **WI-FI**: the current connection with its address, a *Scan for networks* row,
@@ -266,7 +267,7 @@ on the row (masked with `•`), `Enter` joins, `Esc` cancels; an open network
 joins straight away. On the panel, scanning and connecting run in the
 background, so the clock keeps ticking and the screen stays responsive, and the
 result replaces the notice at the foot of the screen, e.g.
-`· connected to Mosque (192.168.8.42)`. In `neo-admin` they wait in the terminal
+`· connected to Mosque (192.168.8.42)`. In `musalla-admin` they wait in the terminal
 like any other command.
 
 - **Backend:** NetworkManager via `nmcli` (Raspberry Pi OS Bookworm+ and
@@ -279,7 +280,7 @@ like any other command.
   `/etc/NetworkManager/system-connections/` (mode 600). They are not written to
   `config.json` and never appear on the screen unmasked.
 - **The LAN page is the one thing that needs a network already** — if the Pi has
-  never joined one, the panel (or `neo-admin` over a cable) is how you get it on.
+  never joined one, the panel (or `musalla-admin` over a cable) is how you get it on.
 
 `tools/verify_wifi.py` covers the parsing (escaped colons, duplicate BSSIDs,
 hidden SSIDs, `wpa_cli` signal mapping) and the whole flow — scan, pick, type a
@@ -288,22 +289,22 @@ password, see the result — with no radio touched.
 ### LAN web admin (`http://<pi-ip>:8080/`)
 
 Same settings as a form, plus `/preview.png` — a live render of what the panel
-is showing — and `/status` as JSON. Turn it off with `neo-ctl set webAdmin false`
-or `NEO_WEB=0`.
+is showing — and `/status` as JSON. Turn it off with `musalla-ctl set webAdmin false`
+or `MUSALLA_WEB=0`.
 
 > There is no authentication. It is meant for the masjid LAN. If the Pi is
 > reachable from a wider network, set `webAdmin: false` or firewall port 8080.
 
-### `neo-ctl` (scripts, SSH)
+### `musalla-ctl` (scripts, SSH)
 
 ```bash
-neo-ctl status
-neo-ctl set orientation landscape rotation 90
-neo-ctl set city cork theme 3 locale bosnian
-neo-ctl jamaah fajr on fixed 6 30 dhuhr on afterthis 0 10
-neo-ctl preset icci --online
-neo-ctl sync --force
-neo-ctl render --at 2026-11-27T12:50 --out /tmp/frame.png
+musalla-ctl status
+musalla-ctl set orientation landscape rotation 90
+musalla-ctl set city cork theme 3 locale bosnian
+musalla-ctl jamaah fajr on fixed 6 30 dhuhr on afterthis 0 10
+musalla-ctl preset icci --online
+musalla-ctl sync --force
+musalla-ctl render --at 2026-11-27T12:50 --out /tmp/frame.png
 ```
 
 ## Develop on a laptop
@@ -312,12 +313,12 @@ No framebuffer needed; `--out` renders a PNG.
 
 ```bash
 cd app
-python3 neo_display.py --render-at 2026-11-27T14:30 --out /tmp/frame.png
-python3 neo_display.py --render-at 2026-11-27T07:30:18 --out /tmp/countdown.png
-python3 neo_display.py --dump --render-at 2026-11-27T14:30
-python3 neo_display.py --dry-run            # loops, prints redraws, never writes fb0
-python3 neo_display.py --settings --out /tmp/settings.png            # the panel's settings screen
-python3 neo_display.py --settings --keys tab,down,right --out /tmp/s.png  # ... posed with keys
+python3 kiosk.py --render-at 2026-11-27T14:30 --out /tmp/frame.png
+python3 kiosk.py --render-at 2026-11-27T07:30:18 --out /tmp/countdown.png
+python3 kiosk.py --dump --render-at 2026-11-27T14:30
+python3 kiosk.py --dry-run            # loops, prints redraws, never writes fb0
+python3 kiosk.py --settings --out /tmp/settings.png            # the panel's settings screen
+python3 kiosk.py --settings --keys tab,down,right --out /tmp/s.png  # ... posed with keys
 
 cd ..
 python3 tools/demo.py --date 2026-11-27 --all-themes   # full state tour + contact sheet
@@ -329,7 +330,7 @@ built with raqm; a source build needs `libraqm`).
 
 ## Test in a VM
 
-`tools/vm_smoke.sh` boots a Debian 13 arm64 cloud image headless, installs neo
+`tools/vm_smoke.sh` boots a Debian 13 arm64 cloud image headless, installs musalla
 with `install.sh`, and then proves the display is alive:
 
 ```bash
@@ -341,12 +342,12 @@ with `install.sh`, and then proves the display is alive:
 
 It checks that the image boots with systemd, the unit installs and starts, the
 sink changes every second (the 1 Hz band), the frame is not blank, the 1 Hz
-strip has content, `neo-ctl status` reports a schedule, `:8080/status` and
+strip has content, `musalla-ctl status` reports a schedule, `:8080/status` and
 `/preview.png` answer, and the journal is free of tracebacks. The frame it pulls
 back lands in the work dir as `panel.png`.
 
 Without the virtio-gpu package QEMU has no display device in this build, so the
-script points `NEO_FB` at a file for the service and exercises the same sink
+script points `MUSALLA_FB` at a file for the service and exercises the same sink
 code; `/dev/fb0` itself is then only covered by the real Pi.
 
 **A cloud image will not give you `/dev/fb0` by itself.** Debian's
@@ -398,13 +399,13 @@ There is no keyboard device the guest can bind, so the test injects keys with
 exactly like a USB keyboard:
 
 ```bash
-ssh -p 2222 neo@127.0.0.1 'sudo modprobe uinput'
-ssh -p 2222 neo@127.0.0.1 \
-  'sudo python3 ~/neo/tools/uinput_keys.py --delay 4 space'
-journalctl -u neo-display | grep settings      # -> settings open (space on the panel)
+ssh -p 2222 musalla@127.0.0.1 'sudo modprobe uinput'
+ssh -p 2222 musalla@127.0.0.1 \
+  'sudo python3 ~/musalla/tools/uinput_keys.py --delay 4 space'
+journalctl -u musalla | grep settings      # -> settings open (space on the panel)
 ```
 
-`tools/vm_smoke.sh` does all of this: it boots the guest, installs neo, presses
+`tools/vm_smoke.sh` does all of this: it boots the guest, installs musalla, presses
 Space, checks the journal and that the panel changed, presses it again, and
 saves what the framebuffer showed to `panel.png` / `panel-settings.png`.
 
@@ -432,7 +433,7 @@ cheap and catch drift immediately.
   the same code works on a 1080p portrait panel, a 1920×1080 TV and a 16 bpp
   fbdev emulation. Rows are written **through the stride**; a tightly packed
   write shears the image.
-- `NEO_FB` points the sink at another device or a plain file (that is how the
+- `MUSALLA_FB` points the sink at another device or a plain file (that is how the
   VM and the tests run).
 - Only the countdown band and the clock are rewritten each second
   (`render_band` / `render_clock`); the whole frame is written when anything
@@ -445,9 +446,9 @@ cheap and catch drift immediately.
 ## Service
 
 ```bash
-systemctl status neo-display
-journalctl -u neo-display -f
-sudo systemctl restart neo-display
+systemctl status musalla
+journalctl -u musalla -f
+sudo systemctl restart musalla
 ```
 
 Config lives outside the unit, so edits take effect without a restart.
@@ -460,14 +461,14 @@ Space draws them on the panel instead.
 ## Not implemented yet
 
 - Direct KMS/DRM dumb-buffer output. Every Raspberry Pi OS image ships fbdev
-  emulation (`/dev/fb0`) on `vc4-kms-v3d`, and this is what neo uses. If you run
+  emulation (`/dev/fb0`) on `vc4-kms-v3d`, and this is what musalla uses. If you run
   a kernel built without `CONFIG_FB`, tell me and I'll add the ioctl path.
 - Per-prayer overlay length (10 min is a constant, like the app's
   `overlayAfterIqamahDuration`).
-- Wi-Fi on the **LAN web page**. The panel and `neo-admin` can join a network;
+- Wi-Fi on the **LAN web page**. The panel and `musalla-admin` can join a network;
   the web page is deliberately left out because it is only reachable once the
   box is already on a network (a chicken-and-egg page would be the one thing you
-  cannot use). `neo-wifi.txt` on the boot partition covers the keyboard-less
+  cannot use). `musalla-wifi.txt` on the boot partition covers the keyboard-less
   case.
 - OTA updates. Updating is `git pull` (or a new image); the unit restarts
   itself if it ever dies.
@@ -495,7 +496,7 @@ checks the 1 Hz band, presses Space, and pulls the frame back.
 
 ```
 app/
-  neo_display.py      daemon + --once/--render-at/--dump/--dry-run
+  kiosk.py      daemon + --once/--render-at/--dump/--dry-run
   engine.py           timetable port (parity-tested against prayer_timetable)
   hijri.py            Umm al-Qura conversion + formatting
   themes.py           13 themes + OverlayPalette
@@ -506,17 +507,17 @@ app/
   fb_sink.py          /dev/fb0 (stride, bpp, rotation) or PNG sink
   config.py           config.json + online settings sync
   web_admin.py        LAN admin + /preview.png
-  tui_admin.py        neo-admin (curses over SSH)
+  tui_admin.py        musalla-admin (curses over SSH)
   wifi.py             scan / join Wi-Fi (nmcli, wpa_cli fallback)
   settings_model.py   the fields themselves (TUI + panel share this)
   settings_panel.py   the same fields drawn on /dev/fb0 (Space)
   keys.py             evdev keyboard reader (no X, no tty)
-  ctl.py              neo-ctl
+  ctl.py              musalla-ctl
 data/                 generated JSON (cities, themes, strings, hijri)
 fonts/                Lato, Noto Naskh Arabic, Noto Sans Bengali (OFL)
 assets/logo.png       default mark, replaceable
-systemd/              neo-display, wifi-unblock, neo-wifi-provision
-tools/                build_image.sh, neo-wifi-provision.sh, export_from_flutter,
+systemd/              musalla, wifi-unblock, musalla-wifi-provision
+tools/                build_image.sh, musalla-wifi-provision.sh, export_from_flutter,
                       verify_parity, verify_themes, demo, verify_jumuah,
                       verify_day, verify_settings, verify_ticks, verify_i18n,
                       verify_wifi, fb_true, uinput_keys, measure_1hz,

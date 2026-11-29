@@ -16,7 +16,7 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "app"))
 
-import neo_display  # noqa: E402
+import kiosk  # noqa: E402
 import render_landscape  # noqa: E402
 import render_portrait  # noqa: E402
 from config import Config  # noqa: E402
@@ -44,7 +44,7 @@ def compare(region, strip):
 
 
 def main():
-    demo = os.path.join(HERE, "..", "..", "resources", "neo-demo",
+    demo = os.path.join(HERE, "..", "..", "resources", "musalla-demo",
                         "demo-config.json")
     cfg = Config(demo if os.path.exists(demo) else None)
     if not cfg.prefs.get("orgName"):
@@ -55,7 +55,7 @@ def main():
     when = datetime(2026, 11, 27, 18, 10, 27)     # after Isha: tomorrow's Fajr
     for layout, size, module in (("portrait", (1080, 1920), render_portrait),
                                  ("landscape", (1920, 1080), render_landscape)):
-        schedule, state, full = neo_display.frame(cfg, when, size, layout)
+        schedule, state, full = kiosk.frame(cfg, when, size, layout)
         check("%s: the frame is the timetable" % layout, state == "timetable")
 
         for name, maker in (("band", module.render_band),
@@ -81,13 +81,13 @@ def main():
         clock = getattr(module, "render_clock", None)
         if clock:
             later = when.replace(second=28)
-            schedule_later = neo_display.build_schedule(cfg, later)
+            schedule_later = kiosk.build_schedule(cfg, later)
             strip_now, placement_now = clock(schedule, theme)
             strip_later, _ = clock(schedule_later, theme)
             rect = (placement_now[0], placement_now[1],
                     placement_now[0] + strip_now.width,
                     placement_now[1] + strip_now.height)
-            _s, _state, frame_later = neo_display.frame(cfg, later, size, layout)
+            _s, _state, frame_later = kiosk.frame(cfg, later, size, layout)
             check("%s: the clock strip ticks" % layout,
                   strip_now.tobytes() != strip_later.tobytes())
             ok, detail = compare(frame_later.crop(rect), strip_later)

@@ -1,6 +1,6 @@
 """The settings screen on the panel, opened with Space on the Pi's keyboard.
 
-The display owns /dev/fb0 and holds no terminal, so `neo-admin` (curses) cannot
+The display owns /dev/fb0 and holds no terminal, so `musalla-admin` (curses) cannot
 appear here. This draws the same fields — from `settings_model.py`, the one
 place they are defined — straight onto the framebuffer in the current theme.
 

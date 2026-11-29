@@ -1,4 +1,4 @@
-"""Locales, prayer names and overlay lines for neo.
+"""Locales, prayer names and overlay lines for musalla.
 
 All strings come from `data/strings.json`, exported verbatim from
 prayer-times-ireland (`lib/store/box/translations.dart`) so the Python edition
@@ -219,7 +219,7 @@ def _cap(value):
 
 
 def font_file(family, bold=True):
-    """Map the app's font families onto the files neo ships."""
+    """Map the app's font families onto the files musalla ships."""
     if family == "NotoNaskhArabic":
         return "NotoNaskhArabic-Bold.ttf"
     if family == "NotoSansBengali":

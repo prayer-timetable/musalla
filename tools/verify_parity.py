@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Prove neo's engine matches prayer_timetable (the library the app uses).
+"""Prove musalla's engine matches prayer_timetable (the library the app uses).
 
 Builds a matrix of cities × dates × settings, runs the Dart reference through
-`tools/parity/`, runs neo's engine on the same inputs, and diffs the results.
+`tools/parity/`, runs musalla's engine on the same inputs, and diffs the results.
 
   python3 tools/verify_parity.py              # full matrix
   python3 tools/verify_parity.py --quick      # 3 cities, 4 dates
@@ -139,7 +139,7 @@ def main():
                 if expected[field] != actual[field]:
                     failures += 1
                     if failures <= 15:
-                        print("MISMATCH %s %04d-%02d-%02d %-9s %-8s %s: dart %s neo %s"
+                        print("MISMATCH %s %04d-%02d-%02d %-9s %-8s %s: dart %s musalla %s"
                               % (case["city"], case["year"], case["month"], case["day"],
                                  case["label"], expected["name"], field,
                                  expected[field], actual[field]))

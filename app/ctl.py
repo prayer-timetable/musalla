@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""neo-ctl — scriptable configuration for the framebuffer display.
+"""musalla-ctl — scriptable configuration for the framebuffer display.
 
-  neo-ctl status
-  neo-ctl get orientation
-  neo-ctl set orientation landscape rotation 90
-  neo-ctl set city cork theme 3 locale bosnian
-  neo-ctl set jamaah fajr on afterthis 0 15 -- dhuhr on afterthis 0 10
-  neo-ctl preset icci --online
-  neo-ctl sync --force
-  neo-ctl cities | themes | locales
-  neo-ctl render --at 2026-11-27T12:50 --out /tmp/frame.png
+  musalla-ctl status
+  musalla-ctl get orientation
+  musalla-ctl set orientation landscape rotation 90
+  musalla-ctl set city cork theme 3 locale bosnian
+  musalla-ctl set jamaah fajr on afterthis 0 15 -- dhuhr on afterthis 0 10
+  musalla-ctl preset icci --online
+  musalla-ctl sync --force
+  musalla-ctl cities | themes | locales
+  musalla-ctl render --at 2026-11-27T12:50 --out /tmp/frame.png
 
 Every change is written to the same config.json the display and the web admin
 use, and picked up within a second.
@@ -55,7 +55,7 @@ def _coerce(cfg, key, value):
         return value
     if key in ("city",):
         if value not in CITY_IDS:
-            raise SystemExit("unknown city %r (neo-ctl cities)" % value)
+            raise SystemExit("unknown city %r (musalla-ctl cities)" % value)
         return value
     if key in ("locale",):
         if value not in ("english", "arabic", "bosnian"):
@@ -107,7 +107,7 @@ def cmd_get(cfg, key=None):
 
 def cmd_set(cfg, pairs):
     if not pairs:
-        raise SystemExit("usage: neo-ctl set key value [key value ...]")
+        raise SystemExit("usage: musalla-ctl set key value [key value ...]")
     if len(pairs) % 2:
         raise SystemExit("set takes key/value pairs")
     values = {}
@@ -128,7 +128,7 @@ def cmd_jamaah(cfg, groups):
 
     tokens = [token for token in groups if token != "--"]
     if not tokens:
-        raise SystemExit("usage: neo-ctl jamaah fajr on afterthis 0 15 [dhuhr on ...]")
+        raise SystemExit("usage: musalla-ctl jamaah fajr on afterthis 0 15 [dhuhr on ...]")
     if len(tokens) % 5:
         raise SystemExit("each prayer is five words: <name> <on|off> "
                          "<afterthis|fixed> <hours> <mins>")
@@ -174,12 +174,12 @@ def cmd_sync(cfg, forced):
 
 
 def cmd_render(cfg, when, out):
-    import neo_display
-    layout, size = neo_display.layout_for(cfg)
+    import kiosk
+    layout, size = kiosk.layout_for(cfg)
     pose = (datetime.strptime(when.replace("T", " "), "%Y-%m-%d %H:%M" if len(when) == 16
                               else "%Y-%m-%d %H:%M:%S")
-            if when else neo_display.now_dublin())
-    _, state, image = neo_display.frame(cfg, pose, size, layout)
+            if when else kiosk.now_dublin())
+    _, state, image = kiosk.frame(cfg, pose, size, layout)
     from fb_sink import Framebuffer
     image = Framebuffer.rotate(image, cfg.prefs.get("rotation", 0))
     image.convert("RGB").save(out)
@@ -189,7 +189,7 @@ def cmd_render(cfg, when, out):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="neo-ctl")
+    ap = argparse.ArgumentParser(prog="musalla-ctl")
     ap.add_argument("--config")
     sub = ap.add_subparsers(dest="command")
 

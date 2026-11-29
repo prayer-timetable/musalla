@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""neo-admin — the settings screen over SSH, with no X and no browser.
+"""musalla-admin — the settings screen over SSH, with no X and no browser.
 
 Four tabs, laid out like the Flutter app: Prayer & Screen, City, Theme &
 Branding, Locale & System. Changes are written immediately to config.json, so
@@ -105,7 +105,7 @@ class Admin:
     def draw(self):
         self.screen.erase()
         height, width = self.screen.getmaxyx()
-        title = " Prayer Times Ireland — neo admin "
+        title = " Musalla — settings "
         self.screen.attron(curses.A_REVERSE)
         self.screen.addstr(0, 0, title.ljust(width)[:width])
         self.screen.attroff(curses.A_REVERSE)

@@ -1,7 +1,7 @@
 """Keyboard input for the panel, read straight from /dev/input/event*.
 
 The display runs on the framebuffer and owns no terminal, so there is nothing to
-type into: `neo-admin` (curses) can only be used over SSH. A USB keyboard
+type into: `musalla-admin` (curses) can only be used over SSH. A USB keyboard
 plugged into the Pi is readable as an evdev device, so the display itself can
 respond to a key — Space opens the settings screen (see `settings_panel.py`).
 

@@ -141,8 +141,8 @@ def main():
 
     # --------------------------------------------- no English left in the renderers
     # Look at the string literals the module can actually draw, not comments or
-    # docstrings. "Prayer Times Ireland" is the product line in the corner and
-    # stays as it is.
+    # docstrings. The product line in the corner ("Musalla") is not a word the
+    # screen translates.
     banned = {"NEXT", "NEXT · TOMORROW", "PRAYER", "ADHAN", "IQAMAH",
               "PRAYER TIMES", "Prayer Times", "No timetable data", "IN"}
     offenders = []

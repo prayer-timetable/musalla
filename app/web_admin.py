@@ -1,13 +1,13 @@
 """Built-in LAN admin page (stdlib only) with a live screen preview.
 
-Serves the same settings as `neo-admin` (the TUI) and `neo-ctl`, so a masjid can
+Serves the same settings as `musalla-admin` (the TUI) and `musalla-ctl`, so a masjid can
 be configured from a phone on the same network:
 
   http://<pi-ip>:8080/            settings form
   http://<pi-ip>:8080/preview.png what the panel is showing now
   http://<pi-ip>:8080/status      JSON summary
 
-Disable with `webAdmin: false` in the config or `NEO_WEB=0`.
+Disable with `webAdmin: false` in the config or `MUSALLA_WEB=0`.
 """
 import html
 import io
@@ -23,7 +23,7 @@ from engine import CITY_IDS, CITY_NAMES, Schedule
 from strings import STRINGS
 from themes import THEMES
 
-LOGO_PATH = os.environ.get("NEO_LOGO", "/var/lib/prayer-times-neo/logo.png")
+LOGO_PATH = os.environ.get("MUSALLA_LOGO", "/var/lib/musalla/logo.png")
 
 PRAYER_LABELS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
 
@@ -79,7 +79,7 @@ def _page(cfg, message=""):
     body = """
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Prayer Times — admin</title>
+<title>Musalla — admin</title>
 <style>
  body {{ font: 15px/1.45 system-ui, sans-serif; margin: 0; background: #101216; color: #e8eaee; }}
  header {{ padding: 16px 20px; background: #171a20; border-bottom: 1px solid #262a31;
@@ -110,7 +110,7 @@ def _page(cfg, message=""):
  a {{ color: #7fc4ff; }}
 </style></head>
 <body>
-<header><h1>Prayer Times — admin</h1>
+<header><h1>Musalla — admin</h1>
   <span class="muted">{}</span>
   <a href="/preview.png" target="_blank">preview</a>
   <a href="/status">status</a>
@@ -306,9 +306,9 @@ def _apply(cfg, form):
 
 def _preview_png(cfg):
     """Render the current screen, using the same code path as the daemon."""
-    import neo_display
-    layout, size = neo_display.layout_for(cfg)
-    _, _, image = neo_display.frame(cfg, neo_display.now_dublin(), size, layout)
+    import kiosk
+    layout, size = kiosk.layout_for(cfg)
+    _, _, image = kiosk.frame(cfg, kiosk.now_dublin(), size, layout)
     buffer = io.BytesIO()
     image.convert("RGB").save(buffer, format="PNG", optimize=True)
     return buffer.getvalue()
@@ -383,7 +383,7 @@ def start(cfg, port=8080, host="0.0.0.0"):
 
 
 def start_in_thread(cfg, port=8080, host="0.0.0.0"):
-    if os.environ.get("NEO_WEB", "1") == "0" or not cfg.prefs.get("webAdmin", True):
+    if os.environ.get("MUSALLA_WEB", "1") == "0" or not cfg.prefs.get("webAdmin", True):
         return None
     server = start(cfg, port, host)
     thread = threading.Thread(target=server.serve_forever, daemon=True)

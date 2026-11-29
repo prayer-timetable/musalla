@@ -38,9 +38,9 @@ def check(label, ok, detail=""):
 
 def fresh_config():
     """A copy of the demo config, so the installed one is never edited."""
-    source = os.path.join(HERE, "..", "..", "resources", "neo-demo",
+    source = os.path.join(HERE, "..", "..", "resources", "musalla-demo",
                           "demo-config.json")
-    folder = tempfile.mkdtemp(prefix="neo-settings-")
+    folder = tempfile.mkdtemp(prefix="musalla-settings-")
     path = os.path.join(folder, "config.json")
     if os.path.exists(source):
         shutil.copy(source, path)
@@ -211,9 +211,9 @@ def main():
     cfg, _ = fresh_config()
     panel = panel_for(cfg)
     on_panel = panel.render().convert("RGB").tobytes()
-    import neo_display
-    _schedule, _state, table = neo_display.frame(
-        cfg, neo_display.now_dublin(), PORTRAIT, "portrait")
+    import kiosk
+    _schedule, _state, table = kiosk.frame(
+        cfg, kiosk.now_dublin(), PORTRAIT, "portrait")
     check("panel: the screen is not the timetable",
           on_panel != table.convert("RGB").tobytes())
 

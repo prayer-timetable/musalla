@@ -1,5 +1,5 @@
 // Print prayer/jamaah times from prayer_timetable for a list of cases, so the
-// Python engine in neo can be diffed against the library the Flutter app uses.
+// Python engine in musalla can be diffed against the library the Flutter app uses.
 //
 //   dart run bin/parity.dart cities.json cases.json
 //

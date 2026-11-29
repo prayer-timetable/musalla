@@ -25,7 +25,7 @@ def read(path, default=None, cast=int):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--device", default=os.environ.get("NEO_FB", "/dev/fb0"))
+    ap.add_argument("--device", default=os.environ.get("MUSALLA_FB", "/dev/fb0"))
     ap.add_argument("--rotation", type=int, default=0,
                     help="undo this rotation (same value as the display setting)")
     ap.add_argument("--out", default="/tmp/true_screen.png")
